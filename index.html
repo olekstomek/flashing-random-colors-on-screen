@@ -28,6 +28,20 @@
 		</div>
 	</dialog>
 
+	<dialog id="unsafeDialog" class="panel" aria-labelledby="unsafeTitle">
+		<form method="dialog">
+			<h2 id="unsafeTitle">Turn safe mode off?</h2>
+			<p>
+				Without safe mode the colors can flash many times per second.
+				This can trigger seizures in people with photosensitive epilepsy.
+			</p>
+			<div class="actions">
+				<button type="submit" value="keep" class="btn btn-primary" autofocus>Keep safe mode</button>
+				<button type="submit" value="off" class="btn btn-danger">Turn safe mode off</button>
+			</div>
+		</form>
+	</dialog>
+
 	<dialog id="settingsDialog" class="panel" aria-labelledby="settingsTitle">
 		<form method="dialog" id="settingsForm" novalidate>
 			<h2 id="settingsTitle">Set the RGB color range</h2>

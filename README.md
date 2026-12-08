@@ -18,7 +18,7 @@ You can change the range of colors by dragging the "From" and "To" sliders for e
 In addition, you can make an automatic background change by specifying the duration of the flashing in seconds and the frequency of the background change in milliseconds, for example by giving duration 1 and frequency 200, the color change will occur every 200 milliseconds and 5 random colors will appear (5 x 200ms = 1000ms = 1s). You can change the range of colors during the execution - the change will be immediately accepted.
 
 ### Safety
-- **Safe mode** (on by default) limits all color changes, from the mouse and from the automatic mode together, to one every 334 ms. Turning it off asks for confirmation.
+- **Safe mode** (on by default) limits all color changes, from the mouse and from the automatic mode together, to one every 334 ms. Turning it off asks for confirmation in an in-page dialog.
 - **Space** pauses and resumes the color changes, **Esc** stops the automatic mode.
 - If your system asks for reduced motion (`prefers-reduced-motion`), colors fade smoothly instead of switching instantly.
 

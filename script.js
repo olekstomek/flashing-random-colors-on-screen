@@ -19,6 +19,7 @@
 		warningDialog: document.getElementById('warningDialog'),
 		acceptWarning: document.getElementById('acceptWarning'),
 		settingsDialog: document.getElementById('settingsDialog'),
+		unsafeDialog: document.getElementById('unsafeDialog'),
 		duration: document.getElementById('timeDuration'),
 		rate: document.getElementById('rateOfChanges'),
 		formError: document.getElementById('formError'),
@@ -141,17 +142,22 @@
 
 	// ---- Safe mode -----------------------------------------------------
 
+	// Built into the page instead of window.confirm(), which sandboxed frames refuse.
 	el.safeMode.addEventListener('change', function () {
-		if (!el.safeMode.checked) {
-			var confirmed = window.confirm(
-				'Without safe mode the colors can flash many times per second. ' +
-				'This can trigger seizures in people with photosensitive epilepsy. Turn safe mode off?'
-			);
-			if (!confirmed) {
-				el.safeMode.checked = true;
-			}
+		if (el.safeMode.checked) {
+			state.safeMode = true;
+			updateRateNote();
+			return;
 		}
-		state.safeMode = el.safeMode.checked;
+		el.safeMode.checked = true; // stays on until the user confirms
+		el.unsafeDialog.returnValue = '';
+		el.unsafeDialog.showModal();
+	});
+
+	el.unsafeDialog.addEventListener('close', function () {
+		var turnOff = el.unsafeDialog.returnValue === 'off';
+		el.safeMode.checked = !turnOff;
+		state.safeMode = !turnOff;
 		updateRateNote();
 	});
 
