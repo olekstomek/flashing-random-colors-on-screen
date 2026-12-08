@@ -14,7 +14,7 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 - Move the mouse (or your finger on a touch screen) and the background changes into random colors.
 - Click anywhere to open the settings.
 - Colors are drawn in RGB, by default from the full range (`red: 0-255`, `green: 0-255`, `blue: 0-255`). Drag the **From** and **To** sliders of each channel to narrow it down. When From equals To, the page tells you that channel will not change.
-- **Auto background change** changes the color on its own. Set the duration in seconds and the rate of changes in milliseconds. For example, with safe mode off, duration 1 and rate 200 give a change every 200 ms, so 5 colors in 1 s (5 x 200 ms = 1000 ms). Changes to the color ranges apply immediately, also while it runs. Untick the switch to stop it early.
+- **Auto background change** changes the color on its own. Set the duration in seconds and the rate of changes in milliseconds. For example, with safe mode off, duration 1 and rate 200 give a change every 200 ms, so 5 colors in 1 s (5 x 200 ms = 1000 ms), as long as you keep the mouse still: mouse changes come on top of the automatic ones. Changes to the color ranges apply immediately, also while it runs. Untick the switch to stop it early.
 - **Default values** resets all ranges to 0-255.
 - Every drawn color is logged to the browser console as RGB and HEX.
 
@@ -28,20 +28,20 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 ### Keyboard shortcuts
 | Key | Action |
 | --- | --- |
-| <kbd>Esc</kbd> | Stop all flashing: stops the automatic mode and pauses mouse changes. Also closes the settings. |
+| <kbd>Esc</kbd> | Stop all flashing: stops the automatic mode and pauses all color changes until you press <kbd>Space</kbd>. This also happens when you use Esc to close the settings. |
 | <kbd>Space</kbd> | Pause or resume color changes (when no dialog is open). |
 
 ## Project structure
 | File | What it does |
 | --- | --- |
-| `index.html` | Page, warning and settings dialogs |
+| `index.html` | Page, warning, settings and safe mode confirmation dialogs |
 | `style.css` | Styles |
 | `script.js` | UI: events, dialogs, the auto mode loop |
 | `color-logic.js` | Pure logic without the DOM: random colors, input validation, rate limit |
 | `test/` | Unit tests for `color-logic.js` |
 
 ## Tests
-The unit tests use the built-in Node.js test runner, so there is nothing to install:
+The unit tests use the built-in Node.js test runner (Node.js 20 or newer), so there is nothing to install:
 
 ```
 npm test
@@ -50,4 +50,6 @@ npm test
 They also run on GitHub Actions for every push and pull request.
 
 ## History
-The first version (2019) used jQuery, jQuery UI and Bootstrap. Going back to commit `4a75887` you can choose the color value from a color picker (Spectrum.js); there you can only draw from 0 to the chosen border for each RGB channel.
+The 2019 versions used jQuery and Bootstrap, and later jQuery UI for the sliders. Going back to commit `4a75887` you can choose the color value from a color picker (Spectrum.js); there you can only draw from 0 to the chosen border for each RGB channel.
+
+> **Note:** the old versions have none of the safeguards above: no warning, no safe mode and no Esc stop. Every mouse move changes the color.

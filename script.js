@@ -11,6 +11,7 @@
 		paused: false,
 		safeMode: true,
 		lastChangeAt: null,   // shared by mouse and auto mode, so together they respect the limit
+		lastRealChangeAt: null, // when the color really changed; safe mode is checked against this
 		auto: null            // { startedAt, durationMs, rateMs, frameId, secondsLeft }
 	};
 
@@ -44,9 +45,15 @@
 		if (!state.accepted || state.paused || !logic.canChange(now, state.lastChangeAt, intervalMs)) {
 			return false;
 		}
+		// lastChangeAt may lag behind the real change (drift compensation outside safe mode),
+		// so after turning safe mode back on the limit must be checked against the real time.
+		if (state.safeMode && !logic.canChange(now, state.lastRealChangeAt, logic.SAFE_MIN_INTERVAL_MS)) {
+			return false;
+		}
 		var rgb = logic.randomColor(state.ranges);
 		document.body.style.backgroundColor = logic.toCssRgb(rgb);
 		state.lastChangeAt = logic.nextLastChange(state.lastChangeAt, now, intervalMs, compensateDrift);
+		state.lastRealChangeAt = now;
 		console.log(source, logic.toCssRgb(rgb), logic.toHex(rgb));
 		return true;
 	}
