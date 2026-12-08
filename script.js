@@ -1,123 +1,248 @@
-$(document).ready(function(){
-	var redStart = 0;
-	var redEnd = 255;
-	var greenStart = 0;
-	var greenEnd = 255;
-	var blueStart = 0;
-	var blueEnd = 255;
-		
-	$( '#automateChangeBackground' ).change(function(){
-		var agreed = $(this).is( ':checked' );
-		if(agreed === true) { 
-			var rateOfChanges = $( '#rateOfChanges' ).val(); //miliseconds
-			var timeDuration = $( '#timeDuration' ).val(); //seconds
-			if (typeof rateOfChanges !== 'undefined' || typeof timeDuration !== 'undefined') {
-			$( '.spinner-grow' ).show();
-				var counterChanges = (timeDuration * 1000) / rateOfChanges;
-					for (i = 0; i < counterChanges; i++) {
-					doSetTimeout(i, rateOfChanges);
-					}
-				}
-			} else {
-				$( '.spinner-grow' ).hide();
-			}
-	});
-				
-	function doSetTimeout(delay, periodicity) {
-		setTimeout(function() {
-			  rgb = [
-        Math.round(Math.random() * (redEnd - redStart) + redStart),
-        Math.round(Math.random() * (greenEnd - greenStart) + greenStart),
-        Math.round(Math.random() * (blueEnd - blueStart) + blueStart)
-		]
-		$(document.body).css('background','rgb('+rgb.join(',')+')');
-		console.log('automate background','rgb('+rgb.join(',')+')');}, delay * periodicity);
+(function () {
+	'use strict';
+
+	var logic = window.ColorLogic;
+	var CHANNELS = ['red', 'green', 'blue'];
+	var DEFAULT_HINT = document.getElementById('hint').innerHTML;
+
+	var state = {
+		ranges: logic.defaultRanges(),
+		accepted: false,      // nothing flashes until the warning is accepted
+		paused: false,
+		safeMode: true,
+		lastChangeAt: null,   // shared by mouse and auto mode, so together they respect the limit
+		auto: null            // { startedAt, durationMs, rateMs, frameId, secondsLeft }
 	};
-		 
-  $(document).mousemove(function(event){
-    rgb = [
-        Math.round(Math.random() * (redEnd - redStart) + redStart),
-        Math.round(Math.random() * (greenEnd - greenStart) + greenStart),
-        Math.round(Math.random() * (blueEnd - blueStart) + blueStart)
-    ];
-    
-    $(document.body).css('background','rgb('+rgb.join(',')+')');
-	console.log('background','rgb('+rgb.join(',')+')');
-  });
-  
-  $( '#default-values' ).click(function(event, ui) {
-	redStart = 0;
-	redEnd = 255;
-	greenStart = 0;
-	greenEnd = 255;
-	blueStart = 0;
-	blueEnd = 255;
-	$( '#slider-red' ).find( '.ui-slider-handle:first' ).text(redStart);
-	$( '#slider-red' ).find( '.ui-slider-handle:last' ).text(redEnd);	
-	$( '#slider-green' ).find( '.ui-slider-handle:first' ).text(greenStart);
-	$( '#slider-green' ).find( '.ui-slider-handle:last' ).text(greenEnd);	
-	$( '#slider-blue' ).find( '.ui-slider-handle:first' ).text(blueStart);
-	$( '#slider-blue' ).find( '.ui-slider-handle:last' ).text(blueEnd);
-  });
-  
-  $(document).click(function(){
-		$( '#modalWindow' ).modal();
-		$( '#slider-red' ).slider({
-			animate:'slow',
-			orientation: 'horizontal',
-			range:true,
-			min: 0,
-			max: 255,
-			values: [ redStart, redEnd ],
-			slide: function( event, ui ) {
-				redStart = ( ui.values[ 0 ] );
-				redEnd = ( ui.values[ 1 ] );
-				$( '#slider-red' ).find( '.ui-slider-handle:first' ).text(redStart);
-				$( '#slider-red' ).find( '.ui-slider-handle:last' ).text(redEnd);
-				if (redStart === redEnd) {
-					$( 'p:first' ).html( "<span class='warning'>Red: The red color is unchanged</span>" );
-				} else if (redStart !== redEnd) {
-					$( 'p:first' ).html( '<span>Red: </span>' );
-				}
+
+	var el = {
+		hint: document.getElementById('hint'),
+		warningDialog: document.getElementById('warningDialog'),
+		acceptWarning: document.getElementById('acceptWarning'),
+		settingsDialog: document.getElementById('settingsDialog'),
+		duration: document.getElementById('timeDuration'),
+		rate: document.getElementById('rateOfChanges'),
+		formError: document.getElementById('formError'),
+		rateNote: document.getElementById('rateNote'),
+		safeMode: document.getElementById('safeMode'),
+		auto: document.getElementById('automateChangeBackground'),
+		autoStatus: document.getElementById('autoStatus'),
+		defaults: document.getElementById('defaultValues')
+	};
+
+	// ---- Color changes -------------------------------------------------
+
+	function minIntervalForMouse() {
+		return state.safeMode ? logic.SAFE_MIN_INTERVAL_MS : 0;
+	}
+
+	/** Changes the background if the rate limit allows it. Returns true when it changed. */
+	function tryChangeColor(source, intervalMs, now) {
+		if (!state.accepted || state.paused || !logic.canChange(now, state.lastChangeAt, intervalMs)) {
+			return false;
+		}
+		var rgb = logic.randomColor(state.ranges);
+		document.body.style.backgroundColor = logic.toCssRgb(rgb);
+		state.lastChangeAt = now;
+		console.log(source, logic.toCssRgb(rgb), logic.toHex(rgb));
+		return true;
+	}
+
+	document.addEventListener('pointermove', function () {
+		tryChangeColor('background', minIntervalForMouse(), performance.now());
+	});
+
+	// ---- Auto mode: one requestAnimationFrame loop instead of hundreds of timeouts ----
+
+	function startAuto(durationS, rateMs) {
+		cancelAuto();
+		state.auto = {
+			startedAt: performance.now(),
+			durationMs: durationS * 1000,
+			rateMs: rateMs,
+			frameId: 0,
+			secondsLeft: null
+		};
+		state.auto.frameId = requestAnimationFrame(tick);
+	}
+
+	function tick(now) {
+		var auto = state.auto;
+		if (!auto) {
+			return;
+		}
+		var elapsed = now - auto.startedAt;
+		if (elapsed >= auto.durationMs) {
+			stopAuto('finished');
+			return;
+		}
+		// Safe mode is read on every frame, so toggling it applies immediately.
+		tryChangeColor('automate background', logic.effectiveIntervalMs(auto.rateMs, state.safeMode), now);
+
+		var secondsLeft = Math.ceil((auto.durationMs - elapsed) / 1000);
+		if (secondsLeft !== auto.secondsLeft) {
+			auto.secondsLeft = secondsLeft;
+			el.autoStatus.textContent = '(running, ' + secondsLeft + ' s left)';
+		}
+		auto.frameId = requestAnimationFrame(tick);
+	}
+
+	function cancelAuto() {
+		if (state.auto) {
+			cancelAnimationFrame(state.auto.frameId);
+			state.auto = null;
+		}
+	}
+
+	function stopAuto(reason) {
+		cancelAuto();
+		el.auto.checked = false;
+		el.autoStatus.textContent = reason ? '(' + reason + ')' : '';
+	}
+
+	el.auto.addEventListener('change', function () {
+		if (!el.auto.checked) {
+			stopAuto('stopped');
+			return;
+		}
+		var settings = readTimingSettings();
+		if (!settings) {
+			el.auto.checked = false;
+			return;
+		}
+		startAuto(settings.durationS, settings.rateMs);
+	});
+
+	// ---- Form validation -----------------------------------------------
+
+	function readTimingSettings() {
+		var durationS = logic.parsePositiveInt(el.duration.value);
+		var rateMs = logic.parsePositiveInt(el.rate.value);
+		el.duration.setAttribute('aria-invalid', String(durationS === null));
+		el.rate.setAttribute('aria-invalid', String(rateMs === null));
+		if (durationS === null || rateMs === null) {
+			el.formError.textContent = 'Duration and rate must be whole numbers greater than 0.';
+			el.formError.hidden = false;
+			return null;
+		}
+		el.formError.hidden = true;
+		return { durationS: durationS, rateMs: rateMs };
+	}
+
+	function updateRateNote() {
+		var rateMs = logic.parsePositiveInt(el.rate.value);
+		var limited = state.safeMode && rateMs !== null && rateMs < logic.SAFE_MIN_INTERVAL_MS;
+		el.rateNote.hidden = !limited;
+		el.rateNote.textContent = limited
+			? 'Safe mode: the color will change at most every ' + logic.SAFE_MIN_INTERVAL_MS + ' ms.'
+			: '';
+	}
+
+	el.rate.addEventListener('input', updateRateNote);
+
+	// ---- Safe mode -----------------------------------------------------
+
+	el.safeMode.addEventListener('change', function () {
+		if (!el.safeMode.checked) {
+			var confirmed = window.confirm(
+				'Without safe mode the colors can flash many times per second. ' +
+				'This can trigger seizures in people with photosensitive epilepsy. Turn safe mode off?'
+			);
+			if (!confirmed) {
+				el.safeMode.checked = true;
 			}
-		});	
-		$( '#slider-green' ).slider({
-			animate:'slow',
-			orientation: 'horizontal',
-			range:true,
-			min: 0,
-			max: 255,
-			values: [ greenStart, greenEnd ],
-			slide: function( event, ui ) {
-				greenStart = ( ui.values[ 0 ] );
-				greenEnd = ( ui.values[ 1 ] );
-				$( '#slider-green' ).find( '.ui-slider-handle:first' ).text(greenStart);
-				$( '#slider-green' ).find( '.ui-slider-handle:last' ).text(greenEnd);
-				if (greenStart === greenEnd) {
-					$( 'p:eq(1)' ).html( "<span class='warning'>Green: The green color is unchanged</span>" );
-				} else if (greenStart !== greenEnd) {
-					$( 'p:eq(1)' ).html( "<span>Green: </span>" );
+		}
+		state.safeMode = el.safeMode.checked;
+		updateRateNote();
+	});
+
+	// ---- RGB range sliders ---------------------------------------------
+
+	function channelElements(channel) {
+		var fieldset = document.querySelector('.channel[data-channel="' + channel + '"]');
+		return {
+			start: fieldset.querySelector('input[data-bound="start"]'),
+			end: fieldset.querySelector('input[data-bound="end"]'),
+			warning: fieldset.querySelector('.warning')
+		};
+	}
+
+	function renderChannel(channel) {
+		var range = state.ranges[channel];
+		var ui = channelElements(channel);
+		ui.start.value = range.start;
+		ui.end.value = range.end;
+		ui.start.nextElementSibling.value = range.start;
+		ui.end.nextElementSibling.value = range.end;
+		ui.warning.hidden = range.start !== range.end;
+	}
+
+	function renderAllChannels() {
+		CHANNELS.forEach(renderChannel);
+	}
+
+	CHANNELS.forEach(function (channel) {
+		var ui = channelElements(channel);
+		[ui.start, ui.end].forEach(function (input) {
+			input.addEventListener('input', function () {
+				var range = state.ranges[channel];
+				var value = Number(input.value);
+				// Keep start <= end by pushing the other handle along.
+				if (input.dataset.bound === 'start') {
+					range.start = value;
+					range.end = Math.max(range.end, value);
+				} else {
+					range.end = value;
+					range.start = Math.min(range.start, value);
 				}
-			}
-		});	
-		$( '#slider-blue' ).slider({
-			animate:'slow',
-			orientation: 'horizontal',
-			range:true,
-			min: 0,
-			max: 255,
-			values: [ blueStart, blueEnd ],
-			slide: function( event, ui ) {
-				blueStart = ( ui.values[ 0 ] );
-				blueEnd = ( ui.values[ 1 ] );
-				$( '#slider-blue' ).find( '.ui-slider-handle:first' ).text(blueStart);
-				$( '#slider-blue' ).find( '.ui-slider-handle:last' ).text(blueEnd);
-				if (blueStart === blueEnd) {
-					$( 'p:last' ).html( "<span class='warning'>Blue: The blue color is unchanged</span>" );
-				} else if (blueStart !== blueEnd) {
-					$( 'p:last' ).html( "<span>Blue: </span>" );
-				}
-			}
+				renderChannel(channel);
+			});
 		});
 	});
-});
+
+	el.defaults.addEventListener('click', function () {
+		state.ranges = logic.defaultRanges();
+		renderAllChannels();
+	});
+
+	// ---- Dialogs, keyboard and hint ------------------------------------
+
+	function renderHint() {
+		el.hint.innerHTML = state.paused
+			? 'Paused · <kbd>Space</kbd> resume · Click to open settings'
+			: DEFAULT_HINT;
+	}
+
+	el.warningDialog.addEventListener('cancel', function (event) {
+		event.preventDefault(); // Esc must not skip the warning
+	});
+
+	el.acceptWarning.addEventListener('click', function () {
+		state.accepted = true;
+		el.warningDialog.close();
+	});
+
+	document.addEventListener('click', function (event) {
+		if (!state.accepted || event.target.closest('dialog') || el.settingsDialog.open) {
+			return;
+		}
+		renderAllChannels();
+		updateRateNote();
+		el.settingsDialog.showModal();
+	});
+
+	document.addEventListener('keydown', function (event) {
+		if (event.key === 'Escape') {
+			// Panic button: stop auto mode; the open dialog closes natively.
+			if (state.auto) {
+				stopAuto('stopped');
+			}
+		} else if (event.key === ' ' && state.accepted && !document.querySelector('dialog[open]')) {
+			event.preventDefault();
+			state.paused = !state.paused;
+			renderHint();
+		}
+	});
+
+	renderAllChannels();
+	el.warningDialog.showModal();
+})();
