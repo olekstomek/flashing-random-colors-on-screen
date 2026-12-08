@@ -19,7 +19,7 @@ In addition, you can make an automatic background change by specifying the durat
 
 ### Safety
 - **Safe mode** (on by default) limits all color changes, from the mouse and from the automatic mode together, to one every 334 ms. Turning it off asks for confirmation in an in-page dialog.
-- **Space** pauses and resumes the color changes, **Esc** stops the automatic mode.
+- **Esc** stops all flashing at any time (stops the automatic mode and pauses mouse changes), **Space** pauses and resumes.
 - If your system asks for reduced motion (`prefers-reduced-motion`), colors fade smoothly instead of switching instantly.
 
 You can view all values of the colors you have drawn (RGB and HEX) in the console in your browser.

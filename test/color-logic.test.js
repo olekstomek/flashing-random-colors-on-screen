@@ -51,7 +51,8 @@ test('toCssRgb and toHex format colors', () => {
 test('parsePositiveInt accepts only positive whole numbers', () => {
 	assert.equal(logic.parsePositiveInt('30'), 30);
 	assert.equal(logic.parsePositiveInt(' 9 '), 9);
-	for (const bad of ['', '0', '-5', '1.5', 'abc', '1e3', 'Infinity']) {
+	assert.equal(logic.parsePositiveInt('1e3'), 1000);
+	for (const bad of ['', ' ', '0', '-5', '1.5', 'abc', 'Infinity', '1e400']) {
 		assert.equal(logic.parsePositiveInt(bad), null, `"${bad}" should be rejected`);
 	}
 });
@@ -81,4 +82,34 @@ test('canChange allows the very first change immediately', () => {
 	assert.equal(logic.canChange(0, null, 334), true);
 	assert.equal(logic.canChange(100, 0, 334), false);
 	assert.equal(logic.canChange(334, 0, 334), true);
+});
+
+// Runs a ~60 Hz loop (59.94 Hz, a common real refresh rate) for `durationMs`
+// and returns the times of color changes.
+function simulate(intervalMs, compensateDrift, durationMs) {
+	const frameMs = 1000 / 59.94;
+	const changes = [];
+	let last = null;
+	for (let frame = 0; frame * frameMs < durationMs; frame++) {
+		const now = frame * frameMs;
+		if (logic.canChange(now, last, intervalMs)) {
+			changes.push(now);
+			last = logic.nextLastChange(last, now, intervalMs, compensateDrift);
+		}
+	}
+	return changes;
+}
+
+test('drift compensation keeps the requested rate despite frame rounding', () => {
+	// 50 ms at ~60 Hz: 3 frames are 50.05 ms, so without compensation it works here,
+	// but 40 ms needs 2.4 frames and every gap rounds up to 3 frames (50 ms).
+	assert.equal(simulate(40, false, 1000).length, 20);
+	assert.equal(simulate(40, true, 1000).length, 25);
+});
+
+test('drift compensation restarts after falling behind by a whole interval', () => {
+	assert.equal(logic.nextLastChange(0, 1000, 100, true), 1000);
+	assert.equal(logic.nextLastChange(null, 5, 100, true), 5);
+	assert.equal(logic.nextLastChange(0, 110, 100, true), 100);
+	assert.equal(logic.nextLastChange(0, 110, 100, false), 110);
 });

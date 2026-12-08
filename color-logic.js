@@ -58,11 +58,11 @@
 	 */
 	function parsePositiveInt(value) {
 		var text = String(value).trim();
-		if (!/^\d+$/.test(text)) {
+		if (text === '') {
 			return null;
 		}
-		var number = Number(text);
-		return number >= 1 && Number.isSafeInteger(number) ? number : null;
+		var number = Number(text); // also accepts '1e3', which type=number inputs allow
+		return Number.isSafeInteger(number) && number >= 1 ? number : null;
 	}
 
 	/** Interval actually used: in safe mode never faster than 3 changes per second. */
@@ -78,6 +78,20 @@
 		return lastChangeAt === null || now - lastChangeAt >= intervalMs;
 	}
 
+	/**
+	 * Time to store as "last change" after a change at `now`.
+	 * Without drift compensation it is simply `now`: every gap is at least `intervalMs`,
+	 * which safe mode relies on. With compensation the schedule advances by exactly
+	 * `intervalMs`, so frame rounding does not stretch the requested rate
+	 * (unless we fell behind by a whole interval, then it restarts from `now`).
+	 */
+	function nextLastChange(previous, now, intervalMs, compensateDrift) {
+		if (!compensateDrift || previous === null || now - previous >= 2 * intervalMs) {
+			return now;
+		}
+		return previous + intervalMs;
+	}
+
 	var api = {
 		CHANNEL_MIN: CHANNEL_MIN,
 		CHANNEL_MAX: CHANNEL_MAX,
@@ -90,7 +104,8 @@
 		toHex: toHex,
 		parsePositiveInt: parsePositiveInt,
 		effectiveIntervalMs: effectiveIntervalMs,
-		canChange: canChange
+		canChange: canChange,
+		nextLastChange: nextLastChange
 	};
 
 	if (typeof module !== 'undefined' && module.exports) {

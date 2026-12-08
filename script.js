@@ -36,20 +36,23 @@
 		return state.safeMode ? logic.SAFE_MIN_INTERVAL_MS : 0;
 	}
 
-	/** Changes the background if the rate limit allows it. Returns true when it changed. */
-	function tryChangeColor(source, intervalMs, now) {
+	/**
+	 * Changes the background if the rate limit allows it. Returns true when it changed.
+	 * Drift compensation is used only outside safe mode, where gaps may never be shorter than the limit.
+	 */
+	function tryChangeColor(source, intervalMs, now, compensateDrift) {
 		if (!state.accepted || state.paused || !logic.canChange(now, state.lastChangeAt, intervalMs)) {
 			return false;
 		}
 		var rgb = logic.randomColor(state.ranges);
 		document.body.style.backgroundColor = logic.toCssRgb(rgb);
-		state.lastChangeAt = now;
+		state.lastChangeAt = logic.nextLastChange(state.lastChangeAt, now, intervalMs, compensateDrift);
 		console.log(source, logic.toCssRgb(rgb), logic.toHex(rgb));
 		return true;
 	}
 
 	document.addEventListener('pointermove', function () {
-		tryChangeColor('background', minIntervalForMouse(), performance.now());
+		tryChangeColor('background', minIntervalForMouse(), performance.now(), false);
 	});
 
 	// ---- Auto mode: one requestAnimationFrame loop instead of hundreds of timeouts ----
@@ -77,7 +80,7 @@
 			return;
 		}
 		// Safe mode is read on every frame, so toggling it applies immediately.
-		tryChangeColor('automate background', logic.effectiveIntervalMs(auto.rateMs, state.safeMode), now);
+		tryChangeColor('automate background', logic.effectiveIntervalMs(auto.rateMs, state.safeMode), now, !state.safeMode);
 
 		var secondsLeft = Math.ceil((auto.durationMs - elapsed) / 1000);
 		if (secondsLeft !== auto.secondsLeft) {
@@ -138,7 +141,17 @@
 			: '';
 	}
 
-	el.rate.addEventListener('input', updateRateNote);
+	function clearFormError() {
+		el.formError.hidden = true;
+		el.duration.removeAttribute('aria-invalid');
+		el.rate.removeAttribute('aria-invalid');
+	}
+
+	el.rate.addEventListener('input', function () {
+		clearFormError();
+		updateRateNote();
+	});
+	el.duration.addEventListener('input', clearFormError);
 
 	// ---- Safe mode -----------------------------------------------------
 
@@ -222,6 +235,14 @@
 		event.preventDefault(); // Esc must not skip the warning
 	});
 
+	// Browsers may still close a dialog on Esc before any user interaction,
+	// so put the warning back until it is accepted.
+	el.warningDialog.addEventListener('close', function () {
+		if (!state.accepted) {
+			el.warningDialog.showModal();
+		}
+	});
+
 	el.acceptWarning.addEventListener('click', function () {
 		state.accepted = true;
 		el.warningDialog.close();
@@ -238,11 +259,15 @@
 
 	document.addEventListener('keydown', function (event) {
 		if (event.key === 'Escape') {
-			// Panic button: stop auto mode; the open dialog closes natively.
+			// Panic button: stop auto mode and pause mouse changes; an open dialog closes natively.
 			if (state.auto) {
 				stopAuto('stopped');
 			}
-		} else if (event.key === ' ' && state.accepted && !document.querySelector('dialog[open]')) {
+			if (state.accepted && !state.paused) {
+				state.paused = true;
+				renderHint();
+			}
+		} else if (event.key === ' ' && !event.repeat && state.accepted && !document.querySelector('dialog[open]')) {
 			event.preventDefault();
 			state.paused = !state.paused;
 			renderHint();
