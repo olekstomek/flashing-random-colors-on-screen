@@ -1,0 +1,9 @@
+{
+  "name": "flashing-random-colors-on-screen",
+  "private": true,
+  "description": "Flashing random colors from the specified color range on the screen",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test"
+  }
+}
