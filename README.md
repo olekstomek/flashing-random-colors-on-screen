@@ -14,7 +14,7 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 - Move the mouse (or your finger on a touch screen) and the background changes into random colors.
 - Click anywhere to open the settings.
 - Colors are drawn in RGB, by default from the full range (`red: 0-255`, `green: 0-255`, `blue: 0-255`). Drag the **From** and **To** sliders of each channel to narrow it down. When From equals To, the page tells you that channel will not change.
-- **Auto background change** changes the color on its own. Set the duration in seconds and the rate of changes in milliseconds. For example, with safe mode off, duration 1 and rate 200 give a change every 200 ms, so 5 colors in 1 s (5 x 200 ms = 1000 ms), as long as you keep the mouse still: mouse changes come on top of the automatic ones. Changes to the color ranges apply immediately, also while it runs. Untick the switch to stop it early.
+- **Auto background change** changes the color on its own. Its options sit right under the switch: the duration in seconds (or **Infinite**, which runs until you stop it) and the rate of changes in milliseconds, shown next to it as changes per second. You can change the rate while it runs. For example, with safe mode off, duration 1 and rate 200 give a change every 200 ms, so 5 colors in 1 s (5 x 200 ms = 1000 ms), as long as you keep the mouse still: mouse changes come on top of the automatic ones. Changes to the color ranges apply immediately, also while it runs. Untick the switch to stop it.
 - **Default values** resets all ranges to 0-255.
 - Every drawn color is logged to the browser console as RGB and HEX.
 
@@ -25,11 +25,13 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 - **Safe mode** (on by default) limits all color changes, from the mouse and from the automatic mode together, to one every 334 ms, so at most 3 per second. A rate below that is accepted, and the page notes that safe mode slows it down. Turning safe mode off asks for confirmation.
 - If your system asks for reduced motion (`prefers-reduced-motion`), colors fade smoothly instead of switching instantly.
 
-### Keyboard shortcuts
-| Key | Action |
-| --- | --- |
-| <kbd>Esc</kbd> | Stop all flashing: stops the automatic mode and pauses all color changes until you press <kbd>Space</kbd>. This also happens when you use Esc to close the settings. |
-| <kbd>Space</kbd> | Pause or resume color changes (when no dialog is open). |
+### Keyboard shortcuts and touch gestures
+| Keyboard | Touch screen | Action |
+| --- | --- | --- |
+| <kbd>Esc</kbd> | Hold a finger still for a moment | Stop all flashing: stops the automatic mode and pauses all color changes until you resume. On the keyboard this also happens when you use Esc to close the settings. |
+| <kbd>Space</kbd> | Hold a finger still again (when paused) | Pause or resume color changes (when no dialog is open). |
+
+On touch screens the page shows touch hints instead of keyboard ones. "Holding still" means at least 0.6 s with the finger moving no more than 10 px, so dragging to change colors never triggers it, and lifting the finger after a hold does not open the settings.
 
 ## Project structure
 | File | What it does |
@@ -37,7 +39,7 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 | `index.html` | Page, warning, settings and safe mode confirmation dialogs |
 | `style.css` | Styles |
 | `script.js` | UI: events, dialogs, the auto mode loop |
-| `color-logic.js` | Pure logic without the DOM: random colors, input validation, rate limit |
+| `color-logic.js` | Pure logic without the DOM: random colors, input validation, rate limit, long press rules |
 | `test/` | Unit tests for `color-logic.js` |
 
 ## Tests

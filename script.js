@@ -3,7 +3,6 @@
 
 	var logic = window.ColorLogic;
 	var CHANNELS = ['red', 'green', 'blue'];
-	var DEFAULT_HINT = document.getElementById('hint').innerHTML;
 
 	var state = {
 		ranges: logic.defaultRanges(),
@@ -22,6 +21,8 @@
 		settingsDialog: document.getElementById('settingsDialog'),
 		unsafeDialog: document.getElementById('unsafeDialog'),
 		duration: document.getElementById('timeDuration'),
+		infinite: document.getElementById('infiniteDuration'),
+		speedNote: document.getElementById('speedNote'),
 		rate: document.getElementById('rateOfChanges'),
 		formError: document.getElementById('formError'),
 		rateNote: document.getElementById('rateNote'),
@@ -64,11 +65,11 @@
 
 	// ---- Auto mode: one requestAnimationFrame loop instead of hundreds of timeouts ----
 
-	function startAuto(durationS, rateMs) {
+	function startAuto(durationMs, rateMs) {
 		cancelAuto();
 		state.auto = {
 			startedAt: performance.now(),
-			durationMs: durationS * 1000,
+			durationMs: durationMs,
 			rateMs: rateMs,
 			frameId: 0,
 			secondsLeft: null
@@ -89,10 +90,17 @@
 		// Safe mode is read on every frame, so toggling it applies immediately.
 		tryChangeColor('automate background', logic.effectiveIntervalMs(auto.rateMs, state.safeMode), now, !state.safeMode);
 
-		var secondsLeft = Math.ceil((auto.durationMs - elapsed) / 1000);
-		if (secondsLeft !== auto.secondsLeft) {
-			auto.secondsLeft = secondsLeft;
-			el.autoStatus.textContent = '(running, ' + secondsLeft + ' s left)';
+		if (auto.durationMs === Infinity) {
+			if (auto.secondsLeft !== Infinity) {
+				auto.secondsLeft = Infinity;
+				el.autoStatus.textContent = '(running until stopped)';
+			}
+		} else {
+			var secondsLeft = Math.ceil((auto.durationMs - elapsed) / 1000);
+			if (secondsLeft !== auto.secondsLeft) {
+				auto.secondsLeft = secondsLeft;
+				el.autoStatus.textContent = '(running, ' + secondsLeft + ' s left)';
+			}
 		}
 		auto.frameId = requestAnimationFrame(tick);
 	}
@@ -120,31 +128,39 @@
 			el.auto.checked = false;
 			return;
 		}
-		startAuto(settings.durationS, settings.rateMs);
+		startAuto(logic.autoDurationMs(settings.durationS, settings.infinite), settings.rateMs);
 	});
 
 	// ---- Form validation -----------------------------------------------
 
 	function readTimingSettings() {
-		var durationS = logic.parsePositiveInt(el.duration.value);
+		var infinite = el.infinite.checked;
+		var durationS = infinite ? null : logic.parsePositiveInt(el.duration.value);
 		var rateMs = logic.parsePositiveInt(el.rate.value);
-		el.duration.setAttribute('aria-invalid', String(durationS === null));
+		var durationInvalid = !infinite && durationS === null;
+		el.duration.setAttribute('aria-invalid', String(durationInvalid));
 		el.rate.setAttribute('aria-invalid', String(rateMs === null));
-		if (durationS === null || rateMs === null) {
+		if (durationInvalid || rateMs === null) {
 			el.formError.textContent = 'Duration and rate must be whole numbers greater than 0.';
 			el.formError.hidden = false;
 			return null;
 		}
 		el.formError.hidden = true;
-		return { durationS: durationS, rateMs: rateMs };
+		return { durationS: durationS, infinite: infinite, rateMs: rateMs };
 	}
 
+	/** Speed readout under the rate, and the safe mode note when the rate is limited. */
 	function updateRateNote() {
 		var rateMs = logic.parsePositiveInt(el.rate.value);
 		var limited = state.safeMode && rateMs !== null && rateMs < logic.SAFE_MIN_INTERVAL_MS;
+		el.speedNote.textContent = rateMs === null
+			? ''
+			: '= ' + logic.changesPerSecond(rateMs) +
+				(logic.changesPerSecond(rateMs) === 1 ? ' change' : ' changes') + ' per second';
 		el.rateNote.hidden = !limited;
 		el.rateNote.textContent = limited
-			? 'Safe mode: the color will change at most every ' + logic.SAFE_MIN_INTERVAL_MS + ' ms.'
+			? 'Safe mode: the color will change at most every ' + logic.SAFE_MIN_INTERVAL_MS +
+				' ms (' + logic.changesPerSecond(logic.SAFE_MIN_INTERVAL_MS) + ' per second).'
 			: '';
 	}
 
@@ -157,8 +173,18 @@
 	el.rate.addEventListener('input', function () {
 		clearFormError();
 		updateRateNote();
+		// The speed can change while auto mode runs; the duration is fixed at start.
+		var rateMs = logic.parsePositiveInt(el.rate.value);
+		if (state.auto && rateMs !== null) {
+			state.auto.rateMs = rateMs;
+		}
 	});
 	el.duration.addEventListener('input', clearFormError);
+
+	el.infinite.addEventListener('change', function () {
+		el.duration.disabled = el.infinite.checked;
+		clearFormError();
+	});
 
 	// ---- Safe mode -----------------------------------------------------
 
@@ -233,9 +259,23 @@
 	// ---- Dialogs, keyboard and hint ------------------------------------
 
 	function renderHint() {
-		el.hint.innerHTML = state.paused
-			? 'Paused · <kbd>Space</kbd> resume · Click to open settings'
-			: DEFAULT_HINT;
+		el.hint.classList.toggle('is-paused', state.paused);
+	}
+
+	/** Esc and the long press while running: stop auto mode and pause every color change. */
+	function stopAll() {
+		if (state.auto) {
+			stopAuto('stopped');
+		}
+		if (state.accepted && !state.paused) {
+			state.paused = true;
+			renderHint();
+		}
+	}
+
+	function resume() {
+		state.paused = false;
+		renderHint();
 	}
 
 	el.warningDialog.addEventListener('cancel', function (event) {
@@ -256,6 +296,10 @@
 	});
 
 	document.addEventListener('click', function (event) {
+		if (suppressNextClick) {
+			suppressNextClick = false;
+			return;
+		}
 		if (!state.accepted || event.target.closest('dialog') || el.settingsDialog.open) {
 			return;
 		}
@@ -266,18 +310,76 @@
 
 	document.addEventListener('keydown', function (event) {
 		if (event.key === 'Escape') {
-			// Panic button: stop auto mode and pause mouse changes; an open dialog closes natively.
-			if (state.auto) {
-				stopAuto('stopped');
-			}
-			if (state.accepted && !state.paused) {
+			// Panic button; an open dialog closes natively.
+			stopAll();
+		} else if (event.key === ' ' && !event.repeat && state.accepted && !document.querySelector('dialog[open]')) {
+			event.preventDefault();
+			if (state.paused) {
+				resume();
+			} else {
 				state.paused = true;
 				renderHint();
 			}
-		} else if (event.key === ' ' && !event.repeat && state.accepted && !document.querySelector('dialog[open]')) {
+		}
+	});
+
+	// ---- Touch: holding a finger still is the panic button --------------
+
+	var press = null; // { pointerId, x, y, timer }
+	var suppressNextClick = false;
+
+	function cancelPress() {
+		if (press) {
+			clearTimeout(press.timer);
+			press = null;
+		}
+	}
+
+	document.addEventListener('pointerdown', function (event) {
+		cancelPress();
+		// Not every browser sends a click after a long press, so the flag lives only until the next press.
+		suppressNextClick = false;
+		if (event.pointerType === 'mouse' || !state.accepted || event.target.closest('dialog')) {
+			return;
+		}
+		press = {
+			pointerId: event.pointerId,
+			x: event.clientX,
+			y: event.clientY,
+			timer: setTimeout(function () {
+				press = null;
+				suppressNextClick = true; // lifting the finger must not open the settings
+				if (logic.longPressAction(state.paused) === 'resume') {
+					resume();
+				} else {
+					stopAll();
+				}
+				if (navigator.vibrate) {
+					navigator.vibrate(40);
+				}
+			}, logic.LONG_PRESS_MS)
+		};
+	});
+
+	document.addEventListener('pointermove', function (event) {
+		if (press && event.pointerId === press.pointerId &&
+				!logic.isStillInPlace(press.x, press.y, event.clientX, event.clientY)) {
+			cancelPress();
+		}
+	});
+
+	['pointerup', 'pointercancel'].forEach(function (type) {
+		document.addEventListener(type, function (event) {
+			if (press && event.pointerId === press.pointerId) {
+				cancelPress();
+			}
+		});
+	});
+
+	// Some mobile browsers open a context menu on a long press.
+	document.addEventListener('contextmenu', function (event) {
+		if (!event.target.closest('dialog')) {
 			event.preventDefault();
-			state.paused = !state.paused;
-			renderHint();
 		}
 	});
 
