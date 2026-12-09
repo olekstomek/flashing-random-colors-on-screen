@@ -173,17 +173,39 @@
 	el.rate.addEventListener('input', function () {
 		clearFormError();
 		updateRateNote();
-		// The speed can change while auto mode runs; the duration is fixed at start.
+		// The speed can change while auto mode runs (safe mode still caps it on every frame).
 		var rateMs = logic.parsePositiveInt(el.rate.value);
 		if (state.auto && rateMs !== null) {
 			state.auto.rateMs = rateMs;
 		}
 	});
-	el.duration.addEventListener('input', clearFormError);
+	/**
+	 * Duration options can change while auto mode runs, like the rate:
+	 * the countdown restarts from now with the new length (or runs until stopped).
+	 */
+	function applyDurationLive() {
+		if (!state.auto) {
+			return;
+		}
+		var infinite = el.infinite.checked;
+		var durationS = logic.parsePositiveInt(el.duration.value);
+		if (!infinite && durationS === null) {
+			return; // keep the current run until the input is valid again
+		}
+		state.auto.startedAt = performance.now();
+		state.auto.durationMs = logic.autoDurationMs(durationS, infinite);
+		state.auto.secondsLeft = null; // refresh the status on the next frame
+	}
+
+	el.duration.addEventListener('input', function () {
+		clearFormError();
+		applyDurationLive();
+	});
 
 	el.infinite.addEventListener('change', function () {
 		el.duration.disabled = el.infinite.checked;
 		clearFormError();
+		applyDurationLive();
 	});
 
 	// ---- Safe mode -----------------------------------------------------
@@ -327,6 +349,25 @@
 
 	var press = null; // { pointerId, x, y, timer }
 	var suppressNextClick = false;
+	var lastPointerType = 'mouse';
+
+	/**
+	 * A press on the dimmed area around an open dialog (its ::backdrop) is reported on the dialog itself.
+	 * It still counts as the panic gesture: Esc works with the settings open, so holding a finger should too.
+	 */
+	function isOnBackdrop(event) {
+		var dialog = event.target;
+		if (dialog.tagName !== 'DIALOG') {
+			return false;
+		}
+		var rect = dialog.getBoundingClientRect();
+		return event.clientX < rect.left || event.clientX > rect.right ||
+			event.clientY < rect.top || event.clientY > rect.bottom;
+	}
+
+	function isInsideDialog(event) {
+		return Boolean(event.target.closest('dialog')) && !isOnBackdrop(event);
+	}
 
 	function cancelPress() {
 		if (press) {
@@ -339,7 +380,8 @@
 		cancelPress();
 		// Not every browser sends a click after a long press, so the flag lives only until the next press.
 		suppressNextClick = false;
-		if (event.pointerType === 'mouse' || !state.accepted || event.target.closest('dialog')) {
+		lastPointerType = event.pointerType;
+		if (event.pointerType === 'mouse' || !state.accepted || isInsideDialog(event)) {
 			return;
 		}
 		press = {
@@ -376,12 +418,16 @@
 		});
 	});
 
-	// Some mobile browsers open a context menu on a long press.
+	// Some mobile browsers open a context menu on a long press. A right click with a mouse keeps its menu.
 	document.addEventListener('contextmenu', function (event) {
-		if (!event.target.closest('dialog')) {
+		if (lastPointerType !== 'mouse' && !isInsideDialog(event)) {
 			event.preventDefault();
 		}
 	});
+
+	// Browsers (Firefox) may restore checkbox states after a reload: start from a consistent form.
+	el.auto.checked = false;
+	el.duration.disabled = el.infinite.checked;
 
 	renderAllChannels();
 	el.warningDialog.showModal();
