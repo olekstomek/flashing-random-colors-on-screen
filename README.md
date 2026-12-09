@@ -14,7 +14,7 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 - Move the mouse (or your finger on a touch screen) and the background changes into random colors.
 - Click anywhere to open the settings.
 - Colors are drawn in RGB, by default from the full range (`red: 0-255`, `green: 0-255`, `blue: 0-255`). Drag the **From** and **To** sliders of each channel to narrow it down. When From equals To, the page tells you that channel will not change.
-- **Auto background change** changes the color on its own. Its options sit right under the switch: the duration in seconds (or **Infinite**, which runs until you stop it) and the rate of changes in milliseconds, shown next to it as changes per second. You can change the rate while it runs. For example, with safe mode off, duration 1 and rate 200 give a change every 200 ms, so 5 colors in 1 s (5 x 200 ms = 1000 ms), as long as you keep the mouse still: mouse changes come on top of the automatic ones. Changes to the color ranges apply immediately, also while it runs. Untick the switch to stop it.
+- **Auto background change** changes the color on its own. Its options sit right under the switch: the duration in seconds (or **Infinite**, which runs until you stop it) and the rate of changes in milliseconds, shown next to it as changes per second. You can change the rate and the duration while it runs (a new duration, or unticking Infinite, restarts the countdown from that moment). For example, with safe mode off, duration 1 and rate 200 give a change every 200 ms, so 5 colors in 1 s (5 x 200 ms = 1000 ms), as long as you keep the mouse still: mouse changes come on top of the automatic ones. Changes to the color ranges apply immediately, also while it runs. Untick the switch to stop it.
 - **Default values** resets all ranges to 0-255.
 - Every drawn color is logged to the browser console as RGB and HEX.
 
@@ -28,7 +28,7 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 ### Keyboard shortcuts and touch gestures
 | Keyboard | Touch screen | Action |
 | --- | --- | --- |
-| <kbd>Esc</kbd> | Hold a finger still for a moment | Stop all flashing: stops the automatic mode and pauses all color changes until you resume. On the keyboard this also happens when you use Esc to close the settings. |
+| <kbd>Esc</kbd> | Hold a finger still for a moment | Stop all flashing: stops the automatic mode and pauses all color changes until you resume. This also works with the settings open: press Esc, or hold a finger on the dimmed area around them. |
 | <kbd>Space</kbd> | Hold a finger still again (when paused) | Pause or resume color changes (when no dialog is open). |
 
 On touch screens the page shows touch hints instead of keyboard ones. "Holding still" means at least 0.6 s with the finger moving no more than 10 px, so dragging to change colors never triggers it, and lifting the finger after a hold does not open the settings.
