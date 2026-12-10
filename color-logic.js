@@ -13,6 +13,10 @@
 	// 334 ms between changes keeps any 1 s window at 3 changes or fewer.
 	var SAFE_MIN_INTERVAL_MS = 334;
 
+	// Touch screens have no Esc or Space: holding a finger still acts as the panic button.
+	var LONG_PRESS_MS = 600;
+	var LONG_PRESS_MOVE_TOLERANCE_PX = 10;
+
 	var DEFAULT_RANGE = Object.freeze({ start: CHANNEL_MIN, end: CHANNEL_MAX });
 
 	function defaultRanges() {
@@ -92,10 +96,37 @@
 		return previous + intervalMs;
 	}
 
+	/** How many changes per second an interval gives, rounded to one decimal place. */
+	function changesPerSecond(intervalMs) {
+		return Math.round(10000 / intervalMs) / 10;
+	}
+
+	/** Auto mode length in ms; an infinite run lasts until the user stops it. */
+	function autoDurationMs(durationS, infinite) {
+		return infinite ? Infinity : durationS * 1000;
+	}
+
+	/** A press stays a long-press candidate only while the finger stays (almost) in place. */
+	function isStillInPlace(startX, startY, x, y) {
+		var dx = x - startX;
+		var dy = y - startY;
+		return dx * dx + dy * dy <= LONG_PRESS_MOVE_TOLERANCE_PX * LONG_PRESS_MOVE_TOLERANCE_PX;
+	}
+
+	/**
+	 * What a long press does: when running it works like Esc (stop auto mode, pause everything),
+	 * when paused it works like Space (resume).
+	 */
+	function longPressAction(paused) {
+		return paused ? 'resume' : 'stop';
+	}
+
 	var api = {
 		CHANNEL_MIN: CHANNEL_MIN,
 		CHANNEL_MAX: CHANNEL_MAX,
 		SAFE_MIN_INTERVAL_MS: SAFE_MIN_INTERVAL_MS,
+		LONG_PRESS_MS: LONG_PRESS_MS,
+		LONG_PRESS_MOVE_TOLERANCE_PX: LONG_PRESS_MOVE_TOLERANCE_PX,
 		DEFAULT_RANGE: DEFAULT_RANGE,
 		defaultRanges: defaultRanges,
 		randomInt: randomInt,
@@ -105,7 +136,11 @@
 		parsePositiveInt: parsePositiveInt,
 		effectiveIntervalMs: effectiveIntervalMs,
 		canChange: canChange,
-		nextLastChange: nextLastChange
+		nextLastChange: nextLastChange,
+		changesPerSecond: changesPerSecond,
+		autoDurationMs: autoDurationMs,
+		isStillInPlace: isStillInPlace,
+		longPressAction: longPressAction
 	};
 
 	if (typeof module !== 'undefined' && module.exports) {

@@ -10,7 +10,14 @@
 </head>
 <body>
 	<p id="hint" class="hint" aria-live="polite">
-		Move the mouse to change colors · Click to open settings · <kbd>Esc</kbd> stop · <kbd>Space</kbd> pause/resume
+		<span class="hint-running">
+			<span class="keyboard-only">Move the mouse to change colors · Click to open settings · <kbd>Esc</kbd> stop · <kbd>Space</kbd> pause/resume</span>
+			<span class="touch-only">Move your finger to change colors · Tap for settings · Hold still to stop</span>
+		</span>
+		<span class="hint-paused">
+			<span class="keyboard-only">Paused · <kbd>Space</kbd> resume · Click to open settings</span>
+			<span class="touch-only">Paused · Hold still to resume · Tap for settings</span>
+		</span>
 	</p>
 
 	<dialog id="warningDialog" class="panel" aria-labelledby="warningTitle">
@@ -21,7 +28,8 @@
 		</p>
 		<p>
 			<strong>Safe mode is on by default</strong>: the color changes at most 3 times per second.
-			Press <kbd>Esc</kbd> at any time to stop all flashing; <kbd>Space</kbd> pauses and resumes.
+			<span class="keyboard-only">Press <kbd>Esc</kbd> at any time to stop all flashing; <kbd>Space</kbd> pauses and resumes.</span>
+			<span class="touch-only">Hold your finger still on the screen for a moment to stop all flashing; hold again to resume.</span>
 		</p>
 		<div class="actions">
 			<button type="button" id="acceptWarning" class="btn btn-primary" autofocus>I understand, start</button>
@@ -64,25 +72,38 @@
 				<label>To <input type="range" min="0" max="255" step="1" data-bound="end"><output></output></label>
 			</fieldset>
 
-			<div class="grid">
-				<label>Duration in [s]
-					<input type="number" id="timeDuration" min="1" step="1" value="9" inputmode="numeric">
-				</label>
-				<label>Rate of changes in [ms]
-					<input type="number" id="rateOfChanges" min="1" step="1" value="500" inputmode="numeric">
-				</label>
-			</div>
-			<p id="formError" class="warning" role="alert" hidden></p>
-			<p id="rateNote" class="note" hidden></p>
-
 			<label class="switch">
 				<input type="checkbox" id="safeMode" checked>
 				Safe mode (max 3 color changes per second)
 			</label>
-			<label class="switch">
-				<input type="checkbox" id="automateChangeBackground">
-				Auto background change <span id="autoStatus" class="note" aria-live="polite"></span>
-			</label>
+
+			<fieldset class="auto-options">
+				<legend>
+					<label class="switch">
+						<input type="checkbox" id="automateChangeBackground">
+						Auto background change <span id="autoStatus" class="note" aria-live="polite"></span>
+					</label>
+				</legend>
+				<div class="grid">
+					<div>
+						<label>Duration in [s]
+							<input type="number" id="timeDuration" min="1" step="1" value="9" inputmode="numeric">
+						</label>
+						<label class="switch">
+							<input type="checkbox" id="infiniteDuration">
+							Infinite (until stopped)
+						</label>
+					</div>
+					<div>
+						<label>Rate of changes in [ms]
+							<input type="number" id="rateOfChanges" min="1" step="1" value="500" inputmode="numeric">
+						</label>
+						<p id="speedNote" class="note" aria-live="polite"></p>
+					</div>
+				</div>
+				<p id="formError" class="warning" role="alert" hidden></p>
+				<p id="rateNote" class="note" hidden></p>
+			</fieldset>
 
 			<div class="actions">
 				<button type="button" id="defaultValues" class="btn btn-warning">Default values</button>

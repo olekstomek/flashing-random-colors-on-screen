@@ -113,3 +113,30 @@ test('drift compensation restarts after falling behind by a whole interval', () 
 	assert.equal(logic.nextLastChange(0, 110, 100, true), 100);
 	assert.equal(logic.nextLastChange(0, 110, 100, false), 110);
 });
+
+test('long press: small finger jitter still counts as holding in place', () => {
+	const tol = logic.LONG_PRESS_MOVE_TOLERANCE_PX;
+	assert.equal(logic.isStillInPlace(100, 100, 100, 100), true);
+	assert.equal(logic.isStillInPlace(100, 100, 100 + tol, 100), true);
+	assert.equal(logic.isStillInPlace(100, 100, 106, 108), true); // distance 10
+	assert.equal(logic.isStillInPlace(100, 100, 108, 108), false); // distance ~11.3
+	assert.equal(logic.isStillInPlace(100, 100, 100, 100 - tol - 1), false);
+});
+
+test('long press stops when running and resumes when paused', () => {
+	assert.equal(logic.longPressAction(false), 'stop');
+	assert.equal(logic.longPressAction(true), 'resume');
+});
+
+test('changesPerSecond shows the speed of an interval', () => {
+	assert.equal(logic.changesPerSecond(500), 2);
+	assert.equal(logic.changesPerSecond(30), 33.3);
+	assert.equal(logic.changesPerSecond(logic.SAFE_MIN_INTERVAL_MS), 3);
+	assert.equal(logic.changesPerSecond(3000), 0.3);
+});
+
+test('autoDurationMs supports an infinite run', () => {
+	assert.equal(logic.autoDurationMs(9, false), 9000);
+	assert.equal(logic.autoDurationMs(null, true), Infinity);
+	assert.ok(1e12 < logic.autoDurationMs(1, true), 'an infinite run never reaches its end');
+});
