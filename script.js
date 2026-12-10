@@ -99,13 +99,15 @@
 		if (!auto) {
 			return;
 		}
-		var elapsed = now - auto.startedAt;
+		var elapsed = Math.max(0, now - auto.startedAt); // the first frame time can precede startedAt
 		if (elapsed >= auto.durationMs) {
 			stopAuto('finished');
 			return;
 		}
 		// Safe mode is read on every frame, so toggling it applies immediately.
-		tryChangeColor('automate background', logic.effectiveIntervalMs(auto.rateMs, state.safeMode), now, !state.safeMode);
+		// The rate limit uses performance.now(), the same clock as the mouse handler: the frame time
+		// `now` is a bit earlier, and mixing the two could squeeze 4 changes into just under 1 s.
+		tryChangeColor('automate background', logic.effectiveIntervalMs(auto.rateMs, state.safeMode), performance.now(), !state.safeMode);
 
 		if (auto.durationMs === Infinity) {
 			if (auto.secondsLeft !== Infinity) {
@@ -196,6 +198,9 @@
 		renderAllChannels();
 		el.safeMode.checked = state.safeMode;
 		el.auto.checked = Boolean(state.auto);
+		if (!state.auto) {
+			el.autoStatus.textContent = ''; // drop an old "(finished)" or "(stopped)"
+		}
 		el.infinite.checked = state.timing.infinite;
 		el.duration.disabled = state.timing.infinite;
 		el.duration.value = String(state.timing.durationS);
@@ -224,6 +229,8 @@
 				stopAuto('stopped');
 			}
 		} else if (!state.auto) {
+			// Starting auto mode means "show me colors": a Space pause would hide them all.
+			resume();
 			startAuto(durationMs, state.timing.rateMs);
 		} else {
 			state.auto.rateMs = state.timing.rateMs;
@@ -462,6 +469,11 @@
 		el.warningDialog.close();
 	});
 
+	function openSettings() {
+		loadForm();
+		el.settingsDialog.showModal();
+	}
+
 	document.addEventListener('click', function (event) {
 		if (suppressNextClick) {
 			suppressNextClick = false;
@@ -470,14 +482,17 @@
 		if (!state.accepted || event.target.closest('dialog') || el.settingsDialog.open) {
 			return;
 		}
-		loadForm();
-		el.settingsDialog.showModal();
+		openSettings();
 	});
 
 	document.addEventListener('keydown', function (event) {
 		if (event.key === 'Escape') {
 			// Panic button; an open dialog closes natively.
 			stopAll();
+		} else if (event.key === 'Enter' && !event.repeat && state.accepted && !document.querySelector('dialog[open]')) {
+			// Without a mouse there is nothing to click: Enter opens the settings.
+			event.preventDefault();
+			openSettings();
 		} else if (event.key === ' ' && !event.repeat && state.accepted && !document.querySelector('dialog[open]')) {
 			event.preventDefault();
 			if (state.paused) {

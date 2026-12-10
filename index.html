@@ -11,11 +11,11 @@
 <body>
 	<p id="hint" class="hint" aria-live="polite">
 		<span class="hint-running">
-			<span class="keyboard-only">Move the mouse to change colors · Click to open settings · <kbd>Esc</kbd> stop · <kbd>Space</kbd> pause/resume</span>
+			<span class="keyboard-only">Move the mouse to change colors · Click or <kbd>Enter</kbd> for settings · <kbd>Esc</kbd> stop · <kbd>Space</kbd> pause/resume</span>
 			<span class="touch-only">Move your finger to change colors · Tap for settings · Hold still to stop</span>
 		</span>
 		<span class="hint-paused">
-			<span class="keyboard-only">Paused · <kbd>Space</kbd> resume · Click to open settings</span>
+			<span class="keyboard-only">Paused · <kbd>Space</kbd> resume · Click or <kbd>Enter</kbd> for settings</span>
 			<span class="touch-only">Paused · Hold still to resume · Tap for settings</span>
 		</span>
 	</p>
@@ -56,20 +56,20 @@
 
 			<fieldset class="channel" data-channel="red">
 				<legend>Red <span class="warning" hidden>The red color is unchanged</span></legend>
-				<label>From <span class="range"><input type="range" min="0" max="255" step="1" data-bound="start"><span class="thumb-value" aria-hidden="true"></span></span><output></output></label>
-				<label>To <span class="range"><input type="range" min="0" max="255" step="1" data-bound="end"><span class="thumb-value" aria-hidden="true"></span></span><output></output></label>
+				<label>From <span class="range"><input type="range" min="0" max="255" step="1" data-bound="start"><span class="thumb-value" aria-hidden="true"></span></span><output aria-hidden="true"></output></label>
+				<label>To <span class="range"><input type="range" min="0" max="255" step="1" data-bound="end"><span class="thumb-value" aria-hidden="true"></span></span><output aria-hidden="true"></output></label>
 			</fieldset>
 
 			<fieldset class="channel" data-channel="green">
 				<legend>Green <span class="warning" hidden>The green color is unchanged</span></legend>
-				<label>From <span class="range"><input type="range" min="0" max="255" step="1" data-bound="start"><span class="thumb-value" aria-hidden="true"></span></span><output></output></label>
-				<label>To <span class="range"><input type="range" min="0" max="255" step="1" data-bound="end"><span class="thumb-value" aria-hidden="true"></span></span><output></output></label>
+				<label>From <span class="range"><input type="range" min="0" max="255" step="1" data-bound="start"><span class="thumb-value" aria-hidden="true"></span></span><output aria-hidden="true"></output></label>
+				<label>To <span class="range"><input type="range" min="0" max="255" step="1" data-bound="end"><span class="thumb-value" aria-hidden="true"></span></span><output aria-hidden="true"></output></label>
 			</fieldset>
 
 			<fieldset class="channel" data-channel="blue">
 				<legend>Blue <span class="warning" hidden>The blue color is unchanged</span></legend>
-				<label>From <span class="range"><input type="range" min="0" max="255" step="1" data-bound="start"><span class="thumb-value" aria-hidden="true"></span></span><output></output></label>
-				<label>To <span class="range"><input type="range" min="0" max="255" step="1" data-bound="end"><span class="thumb-value" aria-hidden="true"></span></span><output></output></label>
+				<label>From <span class="range"><input type="range" min="0" max="255" step="1" data-bound="start"><span class="thumb-value" aria-hidden="true"></span></span><output aria-hidden="true"></output></label>
+				<label>To <span class="range"><input type="range" min="0" max="255" step="1" data-bound="end"><span class="thumb-value" aria-hidden="true"></span></span><output aria-hidden="true"></output></label>
 			</fieldset>
 
 			<label class="switch">
@@ -81,8 +81,9 @@
 				<legend>
 					<label class="switch">
 						<input type="checkbox" id="automateChangeBackground">
-						Auto background change <span id="autoStatus" class="note" aria-live="polite"></span>
+						Auto background change
 					</label>
+					<span id="autoStatus" class="note"></span>
 				</legend>
 				<div class="grid">
 					<div>
@@ -98,7 +99,7 @@
 					<div>
 						<label for="rateOfChanges">Rate of changes in [ms]</label>
 						<input type="text" id="rateOfChanges" value="500" inputmode="numeric"
-							autocomplete="off" aria-describedby="rateError speedNote">
+							autocomplete="off" aria-describedby="rateError speedNote rateNote">
 						<p id="rateError" class="warning field-error" aria-live="polite" hidden></p>
 						<p id="speedNote" class="note" aria-live="polite"></p>
 					</div>

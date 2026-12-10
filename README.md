@@ -12,7 +12,7 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 
 ## How it works
 - Move the mouse (or your finger on a touch screen) and the background changes into random colors.
-- Click anywhere to open the settings. Changes there take effect when you press **Save** (or Enter). **Close** (or Esc) discards them, and the page shows when there are unsaved changes. The one exception is turning safe mode *on*: that applies at once and stays on.
+- Click anywhere (or press <kbd>Enter</kbd>) to open the settings. Changes there take effect when you press **Save** (or Enter). **Close** (or Esc) discards them, and the page shows when there are unsaved changes. The one exception is turning safe mode *on*: that applies at once and stays on.
 - Colors are drawn in RGB, by default from the full range (`red: 0-255`, `green: 0-255`, `blue: 0-255`). Drag the **From** and **To** sliders of each channel to narrow it down (dragging From past To pushes To along, and the other way round). When From equals To, the page tells you that channel will not change.
 - While you hold a slider's thumb (mouse or finger), it grows, pulses gently and shows its value inside, so your finger does not hide the number; the value on the right comes back when you let go.
 
@@ -26,7 +26,7 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 
   <img src="docs/screenshots/validation.png" alt="Rate of 100 ms with safe mode on: the field is red, the message says safe mode needs at least 334 ms, Save is disabled" width="400">
 
-- **Default values** puts the defaults into the form (ranges 0-255, duration 9 s, rate 500 ms, safe mode on), to apply with Save.
+- **Default values** puts the defaults into the form (ranges 0-255, duration 9 s, rate 500 ms, safe mode on), to apply with Save. If safe mode was off, it turns on at once, like ticking it by hand.
 - Every drawn color is logged to the browser console as RGB and HEX.
 
 ## Safety
@@ -41,7 +41,8 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 | Keyboard | Touch screen | Action |
 | --- | --- | --- |
 | <kbd>Esc</kbd> | Hold a finger still for a moment | Stop all flashing: stops the automatic mode and pauses all color changes until you resume. This also works with the settings open: press Esc, or hold a finger on the dimmed area around them. |
-| <kbd>Space</kbd> | Hold a finger still again (when paused) | Pause or resume color changes (when no dialog is open). |
+| <kbd>Enter</kbd> | Tap | Open the settings (when no dialog is open). |
+| <kbd>Space</kbd> | Hold a finger still again (when paused) | Pause or resume color changes (when no dialog is open). A paused auto mode keeps counting down; starting auto mode with Save resumes. |
 
 On touch screens the page shows touch hints instead of keyboard ones. "Holding still" means at least 0.6 s with the finger moving no more than 10 px, so dragging to change colors never triggers it, and lifting the finger after a hold does not open the settings.
 
