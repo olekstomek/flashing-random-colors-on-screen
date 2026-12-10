@@ -25,8 +25,6 @@
 	var RATE_MAX_MS = 60000;
 	var DEFAULT_TIMING = Object.freeze({ durationS: 9, infinite: false, rateMs: 500 });
 
-	var DEFAULT_RANGE = Object.freeze({ start: CHANNEL_MIN, end: CHANNEL_MAX });
-
 	function defaultRanges() {
 		return {
 			red: { start: CHANNEL_MIN, end: CHANNEL_MAX },
@@ -62,19 +60,6 @@
 		return '#' + rgb.map(function (v) {
 			return v.toString(16).padStart(2, '0');
 		}).join('');
-	}
-
-	/**
-	 * Parses a form value into a positive integer.
-	 * Returns null for empty, non-numeric, fractional, zero or negative input.
-	 */
-	function parsePositiveInt(value) {
-		var text = String(value).trim();
-		if (text === '') {
-			return null;
-		}
-		var number = Number(text); // also accepts '1e3', which type=number inputs allow
-		return Number.isSafeInteger(number) && number >= 1 ? number : null;
 	}
 
 	/** Keeps only the digits of what was typed or pasted: no sign, decimal point or exponent. */
@@ -210,13 +195,11 @@
 		RATE_MIN_MS: RATE_MIN_MS,
 		RATE_MAX_MS: RATE_MAX_MS,
 		DEFAULT_TIMING: DEFAULT_TIMING,
-		DEFAULT_RANGE: DEFAULT_RANGE,
 		defaultRanges: defaultRanges,
 		randomInt: randomInt,
 		randomColor: randomColor,
 		toCssRgb: toCssRgb,
 		toHex: toHex,
-		parsePositiveInt: parsePositiveInt,
 		digitsOnly: digitsOnly,
 		validateTiming: validateTiming,
 		effectiveIntervalMs: effectiveIntervalMs,

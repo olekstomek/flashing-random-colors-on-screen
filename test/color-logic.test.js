@@ -48,15 +48,6 @@ test('toCssRgb and toHex format colors', () => {
 	assert.equal(logic.toHex([255, 0, 16]), '#ff0010');
 });
 
-test('parsePositiveInt accepts only positive whole numbers', () => {
-	assert.equal(logic.parsePositiveInt('30'), 30);
-	assert.equal(logic.parsePositiveInt(' 9 '), 9);
-	assert.equal(logic.parsePositiveInt('1e3'), 1000);
-	for (const bad of ['', ' ', '0', '-5', '1.5', 'abc', 'Infinity', '1e400']) {
-		assert.equal(logic.parsePositiveInt(bad), null, `"${bad}" should be rejected`);
-	}
-});
-
 test('safe mode never allows more than 3 changes per second', () => {
 	assert.equal(logic.effectiveIntervalMs(30, true), logic.SAFE_MIN_INTERVAL_MS);
 	assert.equal(logic.effectiveIntervalMs(1000, true), 1000);

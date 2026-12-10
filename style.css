@@ -264,7 +264,7 @@ kbd {
 	border-radius: .375rem;
 }
 
-.auto-options legend .switch { margin: 0; }
+.auto-options legend .switch { display: inline-block; margin: 0; }
 
 .auto-options .grid .switch { margin-top: .4rem; }
 
