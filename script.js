@@ -326,11 +326,19 @@
 	function renderChannel(channel) {
 		var range = draftRanges[channel];
 		var ui = channelElements(channel);
-		ui.start.value = range.start;
-		ui.end.value = range.end;
-		ui.start.nextElementSibling.value = range.start;
-		ui.end.nextElementSibling.value = range.end;
+		renderSlider(ui.start, range.start);
+		renderSlider(ui.end, range.end);
 		ui.warning.hidden = range.start !== range.end;
+	}
+
+	/** Sets the slider, the value on its right, the value in its thumb and the filled part of the track. */
+	function renderSlider(input, value) {
+		var label = input.closest('label');
+		input.value = value;
+		label.querySelector('output').value = value;
+		label.querySelector('.thumb-value').textContent = value;
+		var min = Number(input.min);
+		input.parentNode.style.setProperty('--pos', String((value - min) / (Number(input.max) - min)));
 	}
 
 	function renderAllChannels() {
@@ -354,6 +362,48 @@
 				renderChannel(channel);
 				refreshForm();
 			});
+			// While the thumb is held (mouse or finger) it grows, pulses and shows the value;
+			// the value on the right comes back on release.
+			input.addEventListener('pointerdown', function (event) {
+				if (event.button !== 0) {
+					return; // a right click opens the context menu, it is not a drag
+				}
+				endSliderDrag();
+				draggedLabel = input.closest('label');
+				draggedPointerId = event.pointerId;
+				draggedLabel.classList.add('is-dragging');
+			});
+			// Only this slider's own release or focus loss ends its drag: pressing a slider
+			// first blurs the previously focused one, which must not end the new drag.
+			['change', 'blur'].forEach(function (type) {
+				input.addEventListener(type, function () {
+					if (draggedLabel && draggedLabel.contains(input)) {
+						endSliderDrag();
+					}
+				});
+			});
+		});
+	});
+
+	var draggedLabel = null;
+	var draggedPointerId = null;
+
+	function endSliderDrag() {
+		if (draggedLabel) {
+			draggedLabel.classList.remove('is-dragging');
+			draggedLabel = null;
+			draggedPointerId = null;
+		}
+	}
+
+	// Release can happen outside the slider, so listen on the whole document. Only the pointer that
+	// started the drag ends it: a second finger lifting elsewhere must not. pointercancel comes when
+	// the browser takes the touch over, e.g. a vertical swipe that scrolls the dialog.
+	['pointerup', 'pointercancel'].forEach(function (type) {
+		document.addEventListener(type, function (event) {
+			if (event.pointerId === draggedPointerId) {
+				endSliderDrag();
+			}
 		});
 	});
 
