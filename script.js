@@ -337,7 +337,8 @@
 		input.value = value;
 		label.querySelector('output').value = value;
 		label.querySelector('.thumb-value').textContent = value;
-		input.parentNode.style.setProperty('--pos', String(value / Number(input.max)));
+		var min = Number(input.min);
+		input.parentNode.style.setProperty('--pos', String((value - min) / (Number(input.max) - min)));
 	}
 
 	function renderAllChannels() {
@@ -363,9 +364,13 @@
 			});
 			// While the thumb is held (mouse or finger) it grows, pulses and shows the value;
 			// the value on the right comes back on release.
-			input.addEventListener('pointerdown', function () {
+			input.addEventListener('pointerdown', function (event) {
+				if (event.button !== 0) {
+					return; // a right click opens the context menu, it is not a drag
+				}
 				endSliderDrag();
 				draggedLabel = input.closest('label');
+				draggedPointerId = event.pointerId;
 				draggedLabel.classList.add('is-dragging');
 			});
 			// Only this slider's own release or focus loss ends its drag: pressing a slider
@@ -381,18 +386,25 @@
 	});
 
 	var draggedLabel = null;
+	var draggedPointerId = null;
 
 	function endSliderDrag() {
 		if (draggedLabel) {
 			draggedLabel.classList.remove('is-dragging');
 			draggedLabel = null;
+			draggedPointerId = null;
 		}
 	}
 
-	// Release can happen outside the slider, so listen on the whole document. pointercancel is
-	// left out on purpose: a touch browser may send it mid-drag while the slider keeps moving.
-	['pointerup', 'touchend', 'touchcancel'].forEach(function (type) {
-		document.addEventListener(type, endSliderDrag);
+	// Release can happen outside the slider, so listen on the whole document. Only the pointer that
+	// started the drag ends it: a second finger lifting elsewhere must not. pointercancel comes when
+	// the browser takes the touch over, e.g. a vertical swipe that scrolls the dialog.
+	['pointerup', 'pointercancel'].forEach(function (type) {
+		document.addEventListener(type, function (event) {
+			if (event.pointerId === draggedPointerId) {
+				endSliderDrag();
+			}
+		});
 	});
 
 	/** Puts the defaults into the form; like any change there, they apply after Save. */

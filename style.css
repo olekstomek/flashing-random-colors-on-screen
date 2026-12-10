@@ -106,10 +106,11 @@ kbd {
  * grey for accents it finds too light (the green one), so one channel looked different.
  * --pos (0..1) is set from JS; it places the end of the filled track and the value bubble.
  */
-.channel { --accent: var(--primary); --track: #dee2e6; --thumb: 1rem; }
-.channel[data-channel="red"] { --accent: #ef2929; }
-.channel[data-channel="green"] { --accent: #4e9a06; }
-.channel[data-channel="blue"] { --accent: #3465a4; }
+/* --accent-strong: a darker shade for the bubble, so its white number reaches 4.5:1 contrast. */
+.channel { --accent: var(--primary); --accent-strong: #0a58ca; --track: #dee2e6; --thumb: 1rem; }
+.channel[data-channel="red"] { --accent: #ef2929; --accent-strong: #c4161c; }
+.channel[data-channel="green"] { --accent: #4e9a06; --accent-strong: #3a7300; }
+.channel[data-channel="blue"] { --accent: #3465a4; --accent-strong: #3465a4; }
 
 .range {
 	--pos: 0;
@@ -128,6 +129,8 @@ kbd {
 	margin: 0;
 	background: transparent;
 	cursor: pointer;
+	/* Horizontal drags move the slider; a vertical swipe still scrolls the dialog. */
+	touch-action: pan-y;
 }
 
 .range input[type="range"]::-webkit-slider-runnable-track {
@@ -161,7 +164,8 @@ kbd {
 	background: var(--accent);
 }
 
-.range input[type="range"]:focus-visible { outline: none; }
+/* Transparent rather than none: forced-colors mode paints outlines but drops the box-shadow ring. */
+.range input[type="range"]:focus-visible { outline: 2px solid transparent; outline-offset: 2px; }
 .range input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 .2rem #fff, 0 0 0 .35rem var(--accent); }
 .range input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 .2rem #fff, 0 0 0 .35rem var(--accent); }
 
@@ -175,7 +179,7 @@ kbd {
 	display: grid;
 	place-items: center;
 	border-radius: 50%;
-	background: var(--accent);
+	background: var(--accent-strong);
 	color: #fff;
 	font-size: .75rem;
 	font-weight: 600;
@@ -195,7 +199,11 @@ kbd {
 .channel label.is-dragging output { visibility: hidden; }
 
 @keyframes thumb-pulse {
-	0% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+	0% {
+		transform: translate(-50%, -50%) scale(1);
+		box-shadow: 0 0 0 0 rgba(0, 0, 0, .25); /* fallback for browsers without color-mix() */
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+	}
 	50% { transform: translate(-50%, -50%) scale(1.12); }
 	100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 .6rem transparent; }
 }
@@ -203,6 +211,24 @@ kbd {
 /* Grow, but no pulsing, for users who asked the OS for less motion. */
 @media (prefers-reduced-motion: reduce) {
 	.channel label.is-dragging .thumb-value { animation: none; }
+}
+
+/* Windows High Contrast drops backgrounds and shadows, which would hide the hand-drawn slider. */
+@media (forced-colors: active) {
+	.range input[type="range"],
+	.thumb-value { forced-color-adjust: none; }
+	.range input[type="range"]::-webkit-slider-runnable-track {
+		border: 1px solid CanvasText;
+		background: linear-gradient(to right, Highlight 0 var(--center), Canvas var(--center) 100%);
+	}
+	.range input[type="range"]::-moz-range-track {
+		border: 1px solid CanvasText;
+		background: linear-gradient(to right, Highlight 0 var(--center), Canvas var(--center) 100%);
+	}
+	.range input[type="range"]::-webkit-slider-thumb { background: CanvasText; }
+	.range input[type="range"]::-moz-range-thumb { background: CanvasText; }
+	.range input[type="range"]:focus-visible { outline-color: Highlight; }
+	.thumb-value { background: Highlight; color: HighlightText; border: 1px solid CanvasText; }
 }
 
 .grid {
