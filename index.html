@@ -86,28 +86,31 @@
 				</legend>
 				<div class="grid">
 					<div>
-						<label>Duration in [s]
-							<input type="number" id="timeDuration" min="1" step="1" value="9" inputmode="numeric">
-						</label>
+						<label for="timeDuration">Duration in [s]</label>
+						<input type="text" id="timeDuration" value="9" inputmode="numeric"
+							autocomplete="off" aria-describedby="durationError">
+						<p id="durationError" class="warning field-error" aria-live="polite" hidden></p>
 						<label class="switch">
 							<input type="checkbox" id="infiniteDuration">
 							Infinite (until stopped)
 						</label>
 					</div>
 					<div>
-						<label>Rate of changes in [ms]
-							<input type="number" id="rateOfChanges" min="1" step="1" value="500" inputmode="numeric">
-						</label>
+						<label for="rateOfChanges">Rate of changes in [ms]</label>
+						<input type="text" id="rateOfChanges" value="500" inputmode="numeric"
+							autocomplete="off" aria-describedby="rateError speedNote">
+						<p id="rateError" class="warning field-error" aria-live="polite" hidden></p>
 						<p id="speedNote" class="note" aria-live="polite"></p>
 					</div>
 				</div>
-				<p id="formError" class="warning" role="alert" hidden></p>
-				<p id="rateNote" class="note" hidden></p>
+				<p id="rateNote" class="note" aria-live="polite" hidden></p>
 			</fieldset>
 
+			<p id="dirtyNote" class="note dirty-note" aria-live="polite" hidden>Unsaved changes. Close discards them.</p>
 			<div class="actions">
 				<button type="button" id="defaultValues" class="btn btn-warning">Default values</button>
-				<button type="submit" class="btn btn-danger">Close</button>
+				<button type="button" id="closeSettings" class="btn btn-danger">Close</button>
+				<button type="submit" id="saveSettings" class="btn btn-primary">Save</button>
 			</div>
 		</form>
 	</dialog>

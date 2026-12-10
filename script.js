@@ -4,8 +4,11 @@
 	var logic = window.ColorLogic;
 	var CHANNELS = ['red', 'green', 'blue'];
 
+	// Saved settings are what the page uses. The settings dialog edits a draft
+	// (draftRanges and the form fields) that only Save applies; Close discards it.
 	var state = {
 		ranges: logic.defaultRanges(),
+		timing: { durationS: logic.DEFAULT_TIMING.durationS, infinite: logic.DEFAULT_TIMING.infinite, rateMs: logic.DEFAULT_TIMING.rateMs },
 		accepted: false,      // nothing flashes until the warning is accepted
 		paused: false,
 		safeMode: true,
@@ -13,6 +16,15 @@
 		lastRealChangeAt: null, // when the color really changed; safe mode is checked against this
 		auto: null            // { startedAt, durationMs, rateMs, frameId, secondsLeft }
 	};
+	var draftRanges = cloneRanges(state.ranges);
+
+	function cloneRanges(ranges) {
+		var copy = {};
+		CHANNELS.forEach(function (channel) {
+			copy[channel] = { start: ranges[channel].start, end: ranges[channel].end };
+		});
+		return copy;
+	}
 
 	var el = {
 		hint: document.getElementById('hint'),
@@ -24,8 +36,13 @@
 		infinite: document.getElementById('infiniteDuration'),
 		speedNote: document.getElementById('speedNote'),
 		rate: document.getElementById('rateOfChanges'),
-		formError: document.getElementById('formError'),
+		durationError: document.getElementById('durationError'),
+		rateError: document.getElementById('rateError'),
 		rateNote: document.getElementById('rateNote'),
+		dirtyNote: document.getElementById('dirtyNote'),
+		settingsForm: document.getElementById('settingsForm'),
+		save: document.getElementById('saveSettings'),
+		close: document.getElementById('closeSettings'),
 		safeMode: document.getElementById('safeMode'),
 		auto: document.getElementById('automateChangeBackground'),
 		autoStatus: document.getElementById('autoStatus'),
@@ -113,99 +130,145 @@
 	}
 
 	function stopAuto(reason) {
+		// A run that ends on its own while the settings hold unsaved edits keeps the switch ticked,
+		// so Save starts a new run with those edits instead of dropping them.
+		var keepDraft = reason === 'finished' && el.settingsDialog.open && isDirty(readTimingDraft());
 		cancelAuto();
-		el.auto.checked = false;
-		el.autoStatus.textContent = reason ? '(' + reason + ')' : '';
-	}
-
-	el.auto.addEventListener('change', function () {
-		if (!el.auto.checked) {
-			stopAuto('stopped');
-			return;
-		}
-		var settings = readTimingSettings();
-		if (!settings) {
+		if (!keepDraft) {
 			el.auto.checked = false;
-			return;
 		}
-		startAuto(logic.autoDurationMs(settings.durationS, settings.infinite), settings.rateMs);
-	});
-
-	// ---- Form validation -----------------------------------------------
-
-	function readTimingSettings() {
-		var infinite = el.infinite.checked;
-		var durationS = infinite ? null : logic.parsePositiveInt(el.duration.value);
-		var rateMs = logic.parsePositiveInt(el.rate.value);
-		var durationInvalid = !infinite && durationS === null;
-		el.duration.setAttribute('aria-invalid', String(durationInvalid));
-		el.rate.setAttribute('aria-invalid', String(rateMs === null));
-		if (durationInvalid || rateMs === null) {
-			el.formError.textContent = 'Duration and rate must be whole numbers greater than 0.';
-			el.formError.hidden = false;
-			return null;
-		}
-		el.formError.hidden = true;
-		return { durationS: durationS, infinite: infinite, rateMs: rateMs };
+		el.autoStatus.textContent = reason ? '(' + reason + ')' : '';
+		refreshForm();
 	}
 
-	/** Speed readout under the rate, and the safe mode note when the rate is limited. */
-	function updateRateNote() {
-		var rateMs = logic.parsePositiveInt(el.rate.value);
-		var limited = state.safeMode && rateMs !== null && rateMs < logic.SAFE_MIN_INTERVAL_MS;
-		el.speedNote.textContent = rateMs === null
+	// ---- Form: live validation of the draft ----------------------------
+
+	function readTimingDraft() {
+		return logic.validateTiming({
+			duration: el.duration.value,
+			infinite: el.infinite.checked,
+			rate: el.rate.value,
+			safeMode: el.safeMode.checked
+		});
+	}
+
+	function showFieldError(input, errorEl, message) {
+		input.setAttribute('aria-invalid', String(Boolean(message)));
+		errorEl.textContent = message || '';
+		errorEl.hidden = !message;
+	}
+
+	function rangesEqual(a, b) {
+		return CHANNELS.every(function (channel) {
+			return a[channel].start === b[channel].start && a[channel].end === b[channel].end;
+		});
+	}
+
+	/** True when the form differs from what is saved and running. Numbers are compared parsed, so '0500' equals 500. */
+	function isDirty(timing) {
+		var saved = state.timing;
+		var durationChanged = !timing.infinite && timing.durationS !== saved.durationS;
+		return !rangesEqual(draftRanges, state.ranges) ||
+			el.safeMode.checked !== state.safeMode ||
+			el.auto.checked !== Boolean(state.auto) ||
+			el.infinite.checked !== saved.infinite ||
+			durationChanged ||
+			timing.rateMs !== saved.rateMs;
+	}
+
+	/** Runs on every change in the form, also while auto mode runs. */
+	function refreshForm() {
+		var timing = readTimingDraft();
+		showFieldError(el.duration, el.durationError, timing.errors.duration);
+		showFieldError(el.rate, el.rateError, timing.errors.rate);
+		el.speedNote.textContent = timing.rateMs === null
 			? ''
-			: '= ' + logic.changesPerSecond(rateMs) +
-				(logic.changesPerSecond(rateMs) === 1 ? ' change' : ' changes') + ' per second';
-		el.rateNote.hidden = !limited;
-		el.rateNote.textContent = limited
-			? 'Safe mode: the color will change at most every ' + logic.SAFE_MIN_INTERVAL_MS +
-				' ms (' + logic.changesPerSecond(logic.SAFE_MIN_INTERVAL_MS) + ' per second).'
-			: '';
+			: '= ' + logic.changesPerSecond(timing.rateMs) +
+				(logic.changesPerSecond(timing.rateMs) === 1 ? ' change' : ' changes') + ' per second';
+		el.save.disabled = !timing.valid;
+		el.dirtyNote.hidden = !isDirty(timing);
+		return timing;
 	}
 
-	function clearFormError() {
-		el.formError.hidden = true;
-		el.duration.removeAttribute('aria-invalid');
-		el.rate.removeAttribute('aria-invalid');
+	/** Fills the form from the saved settings: on opening the dialog, which drops any old draft. */
+	function loadForm() {
+		draftRanges = cloneRanges(state.ranges);
+		renderAllChannels();
+		el.safeMode.checked = state.safeMode;
+		el.auto.checked = Boolean(state.auto);
+		el.infinite.checked = state.timing.infinite;
+		el.duration.disabled = state.timing.infinite;
+		el.duration.value = String(state.timing.durationS);
+		el.rate.value = String(state.timing.rateMs);
+		el.rateNote.hidden = true;
+		refreshForm();
 	}
 
-	el.rate.addEventListener('input', function () {
-		clearFormError();
-		updateRateNote();
-		// The speed can change while auto mode runs (safe mode still caps it on every frame).
-		var rateMs = logic.parsePositiveInt(el.rate.value);
-		if (state.auto && rateMs !== null) {
-			state.auto.rateMs = rateMs;
+	function saveForm() {
+		var timing = refreshForm();
+		if (!timing.valid) {
+			return false;
 		}
-	});
-	/**
-	 * Duration options can change while auto mode runs, like the rate:
-	 * the countdown restarts from now with the new length (or runs until stopped).
-	 */
-	function applyDurationLive() {
-		if (!state.auto) {
-			return;
+		state.ranges = cloneRanges(draftRanges);
+		state.safeMode = el.safeMode.checked;
+		var previous = state.timing;
+		state.timing = {
+			// The duration field keeps its last value while Infinite is ticked.
+			durationS: timing.infinite ? previous.durationS : timing.durationS,
+			infinite: timing.infinite,
+			rateMs: timing.rateMs
+		};
+		var durationMs = logic.autoDurationMs(state.timing.durationS, state.timing.infinite);
+		if (!el.auto.checked) {
+			if (state.auto) {
+				stopAuto('stopped');
+			}
+		} else if (!state.auto) {
+			startAuto(durationMs, state.timing.rateMs);
+		} else {
+			state.auto.rateMs = state.timing.rateMs;
+			// A new duration restarts the countdown from now, as before.
+			if (previous.infinite !== state.timing.infinite || previous.durationS !== state.timing.durationS) {
+				state.auto.startedAt = performance.now();
+				state.auto.durationMs = durationMs;
+				state.auto.secondsLeft = null; // refresh the status on the next frame
+			}
 		}
-		var infinite = el.infinite.checked;
-		var durationS = logic.parsePositiveInt(el.duration.value);
-		if (!infinite && durationS === null) {
-			return; // keep the current run until the input is valid again
-		}
-		state.auto.startedAt = performance.now();
-		state.auto.durationMs = logic.autoDurationMs(durationS, infinite);
-		state.auto.secondsLeft = null; // refresh the status on the next frame
+		return true;
 	}
 
-	el.duration.addEventListener('input', function () {
-		clearFormError();
-		applyDurationLive();
+	// Text fields instead of type=number: those accept '-', 'e' and '9999e999' and then report an empty value.
+	[el.duration, el.rate].forEach(function (input) {
+		input.addEventListener('input', function () {
+			var value = input.value;
+			var digits = logic.digitsOnly(value);
+			if (digits !== value) {
+				// Keep the caret where it was, minus the characters dropped before it.
+				var caret = logic.digitsOnly(value.slice(0, input.selectionStart)).length;
+				input.value = digits;
+				input.setSelectionRange(caret, caret);
+			}
+			el.rateNote.hidden = true;
+			refreshForm();
+		});
 	});
 
 	el.infinite.addEventListener('change', function () {
 		el.duration.disabled = el.infinite.checked;
-		clearFormError();
-		applyDurationLive();
+		refreshForm();
+	});
+
+	el.auto.addEventListener('change', refreshForm);
+
+	el.settingsForm.addEventListener('submit', function (event) {
+		event.preventDefault(); // Enter in a field also lands here
+		if (saveForm()) {
+			el.settingsDialog.close('save');
+		}
+	});
+
+	el.close.addEventListener('click', function () {
+		el.settingsDialog.close('close');
 	});
 
 	// ---- Safe mode -----------------------------------------------------
@@ -213,8 +276,7 @@
 	// Built into the page instead of window.confirm(), which sandboxed frames refuse.
 	el.safeMode.addEventListener('change', function () {
 		if (el.safeMode.checked) {
-			state.safeMode = true;
-			updateRateNote();
+			turnSafeModeOn();
 			return;
 		}
 		el.safeMode.checked = true; // stays on until the user confirms
@@ -223,11 +285,32 @@
 	});
 
 	el.unsafeDialog.addEventListener('close', function () {
-		var turnOff = el.unsafeDialog.returnValue === 'off';
-		el.safeMode.checked = !turnOff;
-		state.safeMode = !turnOff;
-		updateRateNote();
+		// Turning safe mode off is part of the draft: it applies only after Save.
+		el.safeMode.checked = el.unsafeDialog.returnValue !== 'off';
+		refreshForm();
 	});
+
+	/**
+	 * Turning safe mode on is about safety, so it applies at once, without Save, and Close keeps it.
+	 * A rate that safe mode does not allow is raised to its minimum, saved and in the form.
+	 */
+	function turnSafeModeOn() {
+		state.safeMode = true;
+		var min = logic.SAFE_MIN_INTERVAL_MS;
+		if (state.timing.rateMs < min) {
+			state.timing.rateMs = min;
+			if (state.auto) {
+				state.auto.rateMs = min;
+			}
+		}
+		var typed = Number(el.rate.value);
+		if (el.rate.value !== '' && typed < min) {
+			el.rate.value = String(min);
+			el.rateNote.textContent = 'Safe mode is on: the rate was raised to ' + min + ' ms (max 3 changes per second).';
+			el.rateNote.hidden = false;
+		}
+		refreshForm();
+	}
 
 	// ---- RGB range sliders ---------------------------------------------
 
@@ -241,7 +324,7 @@
 	}
 
 	function renderChannel(channel) {
-		var range = state.ranges[channel];
+		var range = draftRanges[channel];
 		var ui = channelElements(channel);
 		ui.start.value = range.start;
 		ui.end.value = range.end;
@@ -258,7 +341,7 @@
 		var ui = channelElements(channel);
 		[ui.start, ui.end].forEach(function (input) {
 			input.addEventListener('input', function () {
-				var range = state.ranges[channel];
+				var range = draftRanges[channel];
 				var value = Number(input.value);
 				// Keep start <= end by pushing the other handle along.
 				if (input.dataset.bound === 'start') {
@@ -269,13 +352,25 @@
 					range.start = Math.min(range.start, value);
 				}
 				renderChannel(channel);
+				refreshForm();
 			});
 		});
 	});
 
+	/** Puts the defaults into the form; like any change there, they apply after Save. */
 	el.defaults.addEventListener('click', function () {
-		state.ranges = logic.defaultRanges();
+		draftRanges = logic.defaultRanges();
 		renderAllChannels();
+		el.infinite.checked = logic.DEFAULT_TIMING.infinite;
+		el.duration.disabled = el.infinite.checked;
+		el.duration.value = String(logic.DEFAULT_TIMING.durationS);
+		el.rate.value = String(logic.DEFAULT_TIMING.rateMs);
+		el.rateNote.hidden = true;
+		if (!el.safeMode.checked) {
+			el.safeMode.checked = true;
+			turnSafeModeOn();
+		}
+		refreshForm();
 	});
 
 	// ---- Dialogs, keyboard and hint ------------------------------------
@@ -325,8 +420,7 @@
 		if (!state.accepted || event.target.closest('dialog') || el.settingsDialog.open) {
 			return;
 		}
-		renderAllChannels();
-		updateRateNote();
+		loadForm();
 		el.settingsDialog.showModal();
 	});
 
@@ -427,8 +521,6 @@
 
 	// Browsers (Firefox) may restore checkbox states after a reload: start from a consistent form.
 	el.auto.checked = false;
-	el.duration.disabled = el.infinite.checked;
-
-	renderAllChannels();
+	loadForm();
 	el.warningDialog.showModal();
 })();

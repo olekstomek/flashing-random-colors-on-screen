@@ -140,3 +140,55 @@ test('autoDurationMs supports an infinite run', () => {
 	assert.equal(logic.autoDurationMs(null, true), Infinity);
 	assert.ok(1e12 < logic.autoDurationMs(1, true), 'an infinite run never reaches its end');
 });
+
+function timing(overrides) {
+	return logic.validateTiming(Object.assign({ duration: '9', rate: '500', infinite: false, safeMode: true }, overrides));
+}
+
+test('validateTiming accepts the defaults', () => {
+	const result = timing({});
+	assert.equal(result.valid, true);
+	assert.equal(result.durationS, 9);
+	assert.equal(result.rateMs, 500);
+	assert.deepEqual(result.errors, { duration: null, rate: null });
+});
+
+test('validateTiming rejects huge values with a limit message, not a generic one', () => {
+	const result = timing({ duration: '9999449e999', rate: '14e87494' });
+	assert.equal(result.valid, false);
+	assert.match(result.errors.duration, /At most 3600 s/);
+	assert.match(result.errors.rate, /At most 60000 ms/);
+});
+
+test('validateTiming rejects negative, zero, empty and fractional values', () => {
+	assert.match(timing({ duration: '-100' }).errors.duration, /At least 1 s/);
+	assert.match(timing({ duration: '0' }).errors.duration, /At least 1 s/);
+	assert.match(timing({ duration: '' }).errors.duration, /whole number of seconds/);
+	assert.match(timing({ duration: '1.5' }).errors.duration, /whole number of seconds/);
+	assert.match(timing({ rate: '-10', safeMode: false }).errors.rate, /At least 10 ms/);
+	assert.match(timing({ rate: 'abc' }).errors.rate, /whole number of milliseconds/);
+});
+
+test('validateTiming: safe mode raises the minimum rate to 334 ms', () => {
+	assert.match(timing({ rate: '333' }).errors.rate, /Safe mode needs at least 334 ms/);
+	assert.equal(timing({ rate: '334' }).valid, true);
+	assert.equal(timing({ rate: '100', safeMode: false }).valid, true);
+});
+
+test('validateTiming: the rate must be shorter than the duration', () => {
+	assert.match(timing({ duration: '1', rate: '1000', safeMode: false }).errors.rate, /shorter than the duration \(1000 ms\)/);
+	assert.equal(timing({ duration: '1', rate: '999', safeMode: false }).valid, true);
+});
+
+test('validateTiming ignores the duration when Infinite is ticked', () => {
+	const result = timing({ infinite: true, duration: '-5', rate: '60000' });
+	assert.equal(result.valid, true);
+	assert.equal(result.durationS, null);
+	assert.equal(result.errors.duration, null);
+});
+
+test('digitsOnly drops signs, decimal points and exponents', () => {
+	assert.equal(logic.digitsOnly('-100'), '100');
+	assert.equal(logic.digitsOnly('1e3'), '13');
+	assert.equal(logic.digitsOnly(' 2,5 '), '25');
+});
