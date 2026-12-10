@@ -12,17 +12,21 @@ Plain JavaScript, HTML and CSS, no libraries and no build step. Open `index.html
 
 ## How it works
 - Move the mouse (or your finger on a touch screen) and the background changes into random colors.
-- Click anywhere to open the settings.
+- Click anywhere to open the settings. Changes there take effect when you press **Save** (or Enter). **Close** (or Esc) discards them, and the page shows when there are unsaved changes. The one exception is turning safe mode *on*: that applies at once and stays on.
 - Colors are drawn in RGB, by default from the full range (`red: 0-255`, `green: 0-255`, `blue: 0-255`). Drag the **From** and **To** sliders of each channel to narrow it down. When From equals To, the page tells you that channel will not change.
-- **Auto background change** changes the color on its own. Its options sit right under the switch: the duration in seconds (or **Infinite**, which runs until you stop it) and the rate of changes in milliseconds, shown next to it as changes per second. You can change the rate and the duration while it runs (a new duration, or unticking Infinite, restarts the countdown from that moment). For example, with safe mode off, duration 1 and rate 200 give a change every 200 ms, so 5 colors in 1 s (5 x 200 ms = 1000 ms), as long as you keep the mouse still: mouse changes come on top of the automatic ones. Changes to the color ranges apply immediately, also while it runs. Untick the switch to stop it.
-- **Default values** resets all ranges to 0-255.
+- **Auto background change** changes the color on its own. Its options sit right under the switch: the duration in seconds (or **Infinite**, which runs until you stop it) and the rate of changes in milliseconds, shown next to it as changes per second. Ticking or unticking the switch starts or stops it after Save. You can change the rate and the duration while it runs and save them (a new duration, or unticking Infinite, restarts the countdown from that moment). For example, with safe mode off, duration 1 and rate 200 give a change every 200 ms, so 5 colors in 1 s (5 x 200 ms = 1000 ms), as long as you keep the mouse still: mouse changes come on top of the automatic ones. New color ranges apply after Save, also while it runs.
+- The fields are checked as you type, also while auto mode runs, and Save stays disabled until they are valid. They take digits only (no minus sign, decimal point or `e`). Limits:
+  - duration: 1 to 3600 s (1 hour); for longer, tick **Infinite**, and then the duration is not checked at all;
+  - rate: 10 to 60000 ms, or at least 334 ms with safe mode on;
+  - the rate must be shorter than the duration, otherwise the color would change only once.
+- **Default values** puts the defaults into the form (ranges 0-255, duration 9 s, rate 500 ms, safe mode on), to apply with Save.
 - Every drawn color is logged to the browser console as RGB and HEX.
 
 ## Safety
 ![Warning shown before anything flashes](docs/screenshots/warning.png)
 
 - Nothing flashes until you accept the warning.
-- **Safe mode** (on by default) limits all color changes, from the mouse and from the automatic mode together, to one every 334 ms, so at most 3 per second. A rate below that is accepted, and the page notes that safe mode slows it down. Turning safe mode off asks for confirmation.
+- **Safe mode** (on by default) limits all color changes, from the mouse and from the automatic mode together, to one every 334 ms, so at most 3 per second. With safe mode on, the rate field does not accept less than 334 ms. Turning safe mode off asks for confirmation and applies after Save. Turning it back on applies at once and raises a faster rate to 334 ms.
 - If your system asks for reduced motion (`prefers-reduced-motion`), colors fade smoothly instead of switching instantly.
 
 ### Keyboard shortcuts and touch gestures

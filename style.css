@@ -110,7 +110,7 @@ kbd {
 	gap: 1rem;
 }
 
-.grid input[type="number"] {
+.grid input[type="text"] {
 	display: block;
 	width: 100%;
 	margin-top: .25rem;
@@ -120,7 +120,9 @@ kbd {
 	font: inherit;
 }
 
-.grid input[type="number"][aria-invalid="true"] { border-color: var(--danger); }
+.grid input[type="text"][aria-invalid="true"] { border-color: var(--danger); outline-color: var(--danger); }
+
+.field-error { margin: .3rem 0 0; }
 
 .switch { display: block; margin: .5rem 0; }
 
@@ -141,7 +143,7 @@ kbd {
 
 .auto-options .grid .note { margin: .4rem 0 0; }
 
-.grid input[type="number"]:disabled { background: #e9ecef; color: var(--muted); }
+.grid input[type="text"]:disabled { background: #e9ecef; color: var(--muted); }
 
 .warning { color: var(--danger); font-weight: normal; font-size: .9em; }
 
@@ -163,5 +165,8 @@ kbd {
 }
 
 .btn-primary { background: var(--primary); color: #fff; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.dirty-note { margin: .75rem 0 0; text-align: right; }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-warning { background: var(--warning); color: #000; }

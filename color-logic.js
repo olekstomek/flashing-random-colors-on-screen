@@ -17,6 +17,14 @@
 	var LONG_PRESS_MS = 600;
 	var LONG_PRESS_MOVE_TOLERANCE_PX = 10;
 
+	// Limits of the auto mode fields. Longer than an hour: tick Infinite.
+	var DURATION_MIN_S = 1;
+	var DURATION_MAX_S = 3600;
+	// Without safe mode: at most 100 changes per second; screens rarely refresh faster anyway.
+	var RATE_MIN_MS = 10;
+	var RATE_MAX_MS = 60000;
+	var DEFAULT_TIMING = Object.freeze({ durationS: 9, infinite: false, rateMs: 500 });
+
 	var DEFAULT_RANGE = Object.freeze({ start: CHANNEL_MIN, end: CHANNEL_MAX });
 
 	function defaultRanges() {
@@ -67,6 +75,76 @@
 		}
 		var number = Number(text); // also accepts '1e3', which type=number inputs allow
 		return Number.isSafeInteger(number) && number >= 1 ? number : null;
+	}
+
+	/** Keeps only the digits of what was typed or pasted: no sign, decimal point or exponent. */
+	function digitsOnly(value) {
+		return String(value).replace(/\D+/g, '');
+	}
+
+	/**
+	 * Checks one whole number field against [min, max].
+	 * Returns { value } or { error } with a message for the user.
+	 */
+	function checkWholeNumber(text, min, max, unit, messages) {
+		var trimmed = String(text).trim();
+		var number = Number(trimmed);
+		if (trimmed === '' || Number.isNaN(number)) {
+			return { error: 'Enter a whole number of ' + unit + '.' };
+		}
+		if (number > max) {
+			return { error: messages.tooBig };
+		}
+		if (number < min) {
+			return { error: messages.tooSmall };
+		}
+		if (!Number.isInteger(number)) {
+			return { error: 'Enter a whole number of ' + unit + '.' };
+		}
+		return { value: number };
+	}
+
+	/**
+	 * Validates the auto mode fields together, because what is allowed depends on the configuration:
+	 * the duration does not matter when Infinite is ticked, safe mode raises the minimum rate,
+	 * and a rate not shorter than the duration would give a single color.
+	 * input: { duration, rate } as typed, { infinite, safeMode } as booleans.
+	 * Returns { valid, durationS, infinite, rateMs, errors: { duration, rate } } (null when fine).
+	 */
+	function validateTiming(input) {
+		var errors = { duration: null, rate: null };
+		var durationS = null;
+		if (!input.infinite) {
+			var duration = checkWholeNumber(input.duration, DURATION_MIN_S, DURATION_MAX_S, 'seconds', {
+				tooBig: 'At most ' + DURATION_MAX_S + ' s (1 hour). For longer, tick Infinite.',
+				tooSmall: 'At least ' + DURATION_MIN_S + ' s.'
+			});
+			errors.duration = duration.error || null;
+			durationS = duration.error ? null : duration.value;
+		}
+
+		var minRate = input.safeMode ? SAFE_MIN_INTERVAL_MS : RATE_MIN_MS;
+		var rate = checkWholeNumber(input.rate, minRate, RATE_MAX_MS, 'milliseconds', {
+			tooBig: 'At most ' + RATE_MAX_MS + ' ms (1 change per minute).',
+			tooSmall: input.safeMode
+				? 'Safe mode needs at least ' + SAFE_MIN_INTERVAL_MS + ' ms (max 3 changes per second).'
+				: 'At least ' + RATE_MIN_MS + ' ms.'
+		});
+		var rateMs = rate.error ? null : rate.value;
+		errors.rate = rate.error || null;
+		if (rateMs !== null && durationS !== null && rateMs >= durationS * 1000) {
+			errors.rate = 'Must be shorter than the duration (' + durationS * 1000 +
+				' ms), otherwise the color changes only once.';
+			rateMs = null;
+		}
+
+		return {
+			valid: !errors.duration && !errors.rate,
+			durationS: durationS,
+			infinite: Boolean(input.infinite),
+			rateMs: rateMs,
+			errors: errors
+		};
 	}
 
 	/** Interval actually used: in safe mode never faster than 3 changes per second. */
@@ -127,6 +205,11 @@
 		SAFE_MIN_INTERVAL_MS: SAFE_MIN_INTERVAL_MS,
 		LONG_PRESS_MS: LONG_PRESS_MS,
 		LONG_PRESS_MOVE_TOLERANCE_PX: LONG_PRESS_MOVE_TOLERANCE_PX,
+		DURATION_MIN_S: DURATION_MIN_S,
+		DURATION_MAX_S: DURATION_MAX_S,
+		RATE_MIN_MS: RATE_MIN_MS,
+		RATE_MAX_MS: RATE_MAX_MS,
+		DEFAULT_TIMING: DEFAULT_TIMING,
 		DEFAULT_RANGE: DEFAULT_RANGE,
 		defaultRanges: defaultRanges,
 		randomInt: randomInt,
@@ -134,6 +217,8 @@
 		toCssRgb: toCssRgb,
 		toHex: toHex,
 		parsePositiveInt: parsePositiveInt,
+		digitsOnly: digitsOnly,
+		validateTiming: validateTiming,
 		effectiveIntervalMs: effectiveIntervalMs,
 		canChange: canChange,
 		nextLastChange: nextLastChange,
