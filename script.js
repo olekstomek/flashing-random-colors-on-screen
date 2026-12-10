@@ -130,8 +130,13 @@
 	}
 
 	function stopAuto(reason) {
+		// A run that ends on its own while the settings hold unsaved edits keeps the switch ticked,
+		// so Save starts a new run with those edits instead of dropping them.
+		var keepDraft = reason === 'finished' && el.settingsDialog.open && isDirty(readTimingDraft());
 		cancelAuto();
-		el.auto.checked = false;
+		if (!keepDraft) {
+			el.auto.checked = false;
+		}
 		el.autoStatus.textContent = reason ? '(' + reason + ')' : '';
 		refreshForm();
 	}
@@ -159,16 +164,16 @@
 		});
 	}
 
-	/** True when the form differs from what is saved and running. */
+	/** True when the form differs from what is saved and running. Numbers are compared parsed, so '0500' equals 500. */
 	function isDirty(timing) {
 		var saved = state.timing;
-		var durationChanged = !el.infinite.checked && el.duration.value.trim() !== String(saved.durationS);
+		var durationChanged = !timing.infinite && timing.durationS !== saved.durationS;
 		return !rangesEqual(draftRanges, state.ranges) ||
 			el.safeMode.checked !== state.safeMode ||
 			el.auto.checked !== Boolean(state.auto) ||
 			el.infinite.checked !== saved.infinite ||
 			durationChanged ||
-			el.rate.value.trim() !== String(saved.rateMs);
+			timing.rateMs !== saved.rateMs;
 	}
 
 	/** Runs on every change in the form, also while auto mode runs. */
@@ -235,9 +240,13 @@
 	// Text fields instead of type=number: those accept '-', 'e' and '9999e999' and then report an empty value.
 	[el.duration, el.rate].forEach(function (input) {
 		input.addEventListener('input', function () {
-			var digits = logic.digitsOnly(input.value);
-			if (digits !== input.value) {
+			var value = input.value;
+			var digits = logic.digitsOnly(value);
+			if (digits !== value) {
+				// Keep the caret where it was, minus the characters dropped before it.
+				var caret = logic.digitsOnly(value.slice(0, input.selectionStart)).length;
 				input.value = digits;
+				input.setSelectionRange(caret, caret);
 			}
 			el.rateNote.hidden = true;
 			refreshForm();
